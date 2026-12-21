@@ -2,496 +2,292 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090512" />
   <title>VICE CAPSULE 2026–2041</title>
-  <style>
-    :root {
-      --bg-dark: #090512;
-      --panel: rgba(17, 10, 31, 0.9);
-      --vice-pink: #ff2e93;
-      --vice-cyan: #00f0ff;
-      --vice-gold: #ffbe3b;
-      --text: #f8f5ff;
-      --muted: #b3a4d4;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      padding: 20px 14px 44px;
-      background:
-        linear-gradient(180deg, rgba(255, 46, 147, 0.22) 0%, rgba(123, 44, 191, 0.14) 28%, rgba(9, 5, 18, 0.96) 65%),
-        radial-gradient(circle at 85% 12%, rgba(0, 240, 255, 0.22), transparent 38%),
-        radial-gradient(circle at 12% 85%, rgba(255, 190, 59, 0.16), transparent 40%),
-        var(--bg-dark);
-    }
-
-    .card {
-      width: 100%;
-      max-width: 460px;
-      height: fit-content;
-      background: var(--panel);
-      border-radius: 22px;
-      padding: 24px 20px;
-      border: 1px solid rgba(0, 240, 255, 0.35);
-      box-shadow:
-        0 0 0 1px rgba(255, 46, 147, 0.28),
-        0 20px 55px rgba(0, 0, 0, 0.72),
-        0 0 32px rgba(255, 46, 147, 0.16);
-      backdrop-filter: blur(14px);
-    }
-
-    .top-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
-    .tag-year {
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      color: #090512;
-      background: linear-gradient(90deg, var(--vice-gold), var(--vice-pink));
-      padding: 4px 11px;
-      border-radius: 999px;
-      text-transform: uppercase;
-    }
-
-    .tag-lock {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--vice-cyan);
-      border: 1px solid rgba(0, 240, 255, 0.4);
-      background: rgba(0, 240, 255, 0.08);
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-
-    h1 {
-      font-size: 30px;
-      font-weight: 900;
-      line-height: 1.08;
-      letter-spacing: -0.5px;
-      margin-bottom: 8px;
-      background: linear-gradient(90deg, #ffffff 10%, var(--vice-pink) 58%, var(--vice-cyan) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .subtitle {
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--muted);
-      margin-bottom: 20px;
-    }
-
-    label {
-      display: block;
-      font-size: 13px;
-      font-weight: 700;
-      color: #f3ecff;
-      margin-bottom: 6px;
-    }
-
-    input[type="text"],
-    input[type="password"],
-    textarea {
-      width: 100%;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 12px;
-      color: var(--text);
-      font-size: 15px;
-      padding: 12px 13px;
-      margin-bottom: 15px;
-      outline: none;
-      font-family: inherit;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    input:focus,
-    textarea:focus {
-      border-color: var(--vice-cyan);
-      box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.14);
-    }
-
-    .saved-pass-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      margin-bottom: 15px;
-      border-radius: 12px;
-      background: rgba(0, 240, 255, 0.08);
-      border: 1px solid rgba(0, 240, 255, 0.3);
-      font-size: 13px;
-      color: #d9fcff;
-    }
-
-    .btn-link-pass {
-      background: transparent;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: var(--text);
-      border-radius: 8px;
-      padding: 4px 9px;
-      font-size: 12px;
-      cursor: pointer;
-    }
-
-    textarea {
-      min-height: 100px;
-      resize: vertical;
-    }
-
-    .dropzone {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 20px 14px;
-      margin-bottom: 16px;
-      border-radius: 14px;
-      border: 2px dashed rgba(255, 46, 147, 0.55);
-      background: linear-gradient(135deg, rgba(255, 46, 147, 0.08), rgba(0, 240, 255, 0.06));
-      cursor: pointer;
-      transition: border-color 0.2s, transform 0.15s;
-    }
-
-    .dropzone:hover {
-      border-color: var(--vice-cyan);
-    }
-
-    .dropzone input[type="file"] {
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-      cursor: pointer;
-    }
-
-    .drop-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--vice-cyan);
-      margin-bottom: 4px;
-    }
-
-    .drop-sub {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .preview-box {
-      display: none;
-      position: relative;
-      margin-bottom: 16px;
-      border-radius: 14px;
-      overflow: hidden;
-      border: 1px solid rgba(0, 240, 255, 0.35);
-      background: #050309;
-    }
-
-    .preview-box img,
-    .preview-box video {
-      width: 100%;
-      max-height: 250px;
-      object-fit: contain;
-      display: block;
-    }
-
-    .btn-clear {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      background: rgba(9, 5, 18, 0.85);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 12px;
-      cursor: pointer;
-    }
-
-    .btn-submit {
-      width: 100%;
-      border: none;
-      border-radius: 14px;
-      padding: 15px;
-      font-size: 16px;
-      font-weight: 900;
-      letter-spacing: 0.4px;
-      color: #090512;
-      background: linear-gradient(90deg, var(--vice-pink), var(--vice-gold), var(--vice-cyan));
-      cursor: pointer;
-      box-shadow: 0 8px 24px rgba(255, 46, 147, 0.32);
-      transition: transform 0.15s, opacity 0.2s;
-    }
-
-    .btn-submit:active {
-      transform: scale(0.98);
-    }
-
-    .btn-submit:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .msg-box {
-      display: none;
-      margin-top: 14px;
-      padding: 11px 13px;
-      border-radius: 12px;
-      font-size: 14px;
-      line-height: 1.5;
-      text-align: center;
-    }
-
-    .msg-box.ok {
-      display: block;
-      background: rgba(0, 240, 255, 0.14);
-      border: 1px solid var(--vice-cyan);
-      color: #d9fcff;
-    }
-
-    .msg-box.err {
-      display: block;
-      background: rgba(255, 46, 147, 0.18);
-      border: 1px solid var(--vice-pink);
-      color: #ffd6ea;
-    }
-
-    .footer-note {
-      margin-top: 18px;
-      text-align: center;
-      font-size: 12px;
-      color: #8c7db0;
-    }
-  </style>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="card">
-    <div class="top-strip">
-      <span class="tag-year">2026 → 2041</span>
-      <span class="tag-lock">UNLOCKS DEC 2041</span>
+  <!-- ======= רקע GTA VI חי (SVG + 3 משבצות דמויות שקופות) ======= -->
+  <div class="vice-scene" aria-hidden="true">
+    <div class="sky-gradient"></div>
+    <div class="starfield"></div>
+
+    <!-- שמש רטרו מפוספסת Vice City -->
+    <svg class="vice-sun" viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sunGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fff07c" />
+          <stop offset="35%" stop-color="#ff9f1c" />
+          <stop offset="70%" stop-color="#ff2e93" />
+          <stop offset="100%" stop-color="#8b2cf5" />
+        </linearGradient>
+        <mask id="sunSlices">
+          <rect width="260" height="260" fill="#fff" />
+          <rect x="0" y="132" width="260" height="5" fill="#000" />
+          <rect x="0" y="150" width="260" height="7" fill="#000" />
+          <rect x="0" y="171" width="260" height="9" fill="#000" />
+          <rect x="0" y="195" width="260" height="12" fill="#000" />
+          <rect x="0" y="222" width="260" height="16" fill="#000" />
+        </mask>
+      </defs>
+      <circle cx="130" cy="130" r="118" fill="url(#sunGrad)" mask="url(#sunSlices)" />
+    </svg>
+
+    <!-- מסוק משטרתי מרחף עם רוטור מסתובב ואור מהבהב -->
+    <div class="chopper-track">
+      <svg class="chopper" viewBox="0 0 140 52" xmlns="http://www.w3.org/2000/svg">
+        <g class="rotor-spin">
+          <rect x="14" y="6" width="84" height="3.2" rx="1.6" fill="#0c0717" />
+        </g>
+        <rect x="54" y="8" width="4" height="8" fill="#0c0717" />
+        <path d="M36 22 C44 13, 66 13, 74 22 L106 24 L118 16 L123 18 L119 30 L107 29 L76 31 C68 38, 42 38, 34 31 Z" fill="#0c0717" />
+        <path d="M40 23 C46 17, 57 17, 61 23 Z" fill="#00f0ff" opacity="0.32" />
+        <path d="M40 36 L68 36 M45 31 L44 36 M63 31 L64 36" stroke="#0c0717" stroke-width="2.6" stroke-linecap="round" />
+        <circle class="chopper-beacon" cx="117" cy="18" r="2.6" fill="#ff2e93" />
+        <circle class="chopper-search" cx="40" cy="33" r="2.2" fill="#00f0ff" />
+      </svg>
     </div>
 
-    <h1>קפסולת הזמן • וייס סיטי</h1>
-    <p class="subtitle">
-      תמונה, סרטון קצר (עד ~15–20 שניות) או מסר לפלוגה שייפתח רק בעוד 15 שנה.
-    </p>
+    <!-- קו רקיע -->
+    <svg class="skyline" viewBox="0 0 1200 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <path fill="#0b0618" d="M0,220 L0,160 L38,160 L38,125 L70,125 L70,155 L92,155 L92,98 L128,98 L128,142 L152,142 L152,118 L184,118 L184,168 L220,168 L220,76 L262,76 L262,150 L290,150 L290,115 L330,115 L330,62 L352,40 L374,62 L374,148 L412,148 L412,102 L456,102 L456,158 L495,158 L495,124 L535,124 L535,84 L575,84 L575,166 L618,166 L618,108 L658,108 L658,144 L696,144 L696,72 L738,72 L738,136 L776,136 L776,112 L818,112 L818,52 L846,52 L858,28 L870,52 L898,52 L898,150 L936,150 L936,96 L978,96 L978,138 L1018,138 L1018,86 L1060,86 L1060,156 L1106,156 L1106,112 L1148,112 L1148,162 L1200,162 L1200,220 Z" />
+      <g fill="#00f0ff" opacity="0.55">
+        <rect x="104" y="112" width="4" height="4" /><rect x="114" y="128" width="4" height="4" />
+        <rect x="234" y="96" width="5" height="4" /><rect x="246" y="118" width="5" height="4" />
+        <rect x="344" y="78" width="5" height="5" /><rect x="358" y="102" width="5" height="4" />
+        <rect x="548" y="104" width="5" height="4" /><rect x="708" y="94" width="5" height="4" />
+        <rect x="836" y="72" width="6" height="4" /><rect x="862" y="98" width="6" height="4" />
+        <rect x="1032" y="106" width="5" height="4" />
+      </g>
+      <g fill="#ff2e93" opacity="0.6">
+        <rect x="232" y="136" width="5" height="4" /><rect x="340" y="124" width="6" height="4" />
+        <rect x="428" y="120" width="5" height="4" /><rect x="630" y="124" width="6" height="4" />
+        <rect x="844" y="122" width="6" height="4" /><rect x="950" y="116" width="5" height="4" />
+      </g>
+    </svg>
 
-    <form id="capsuleForm">
-      <label for="senderName">שם / כינוי</label>
-      <input id="senderName" type="text" placeholder="למשל: שטרית" required />
+    <!-- במת 3 דמויות המחלקה (תמונות שקופות בסגנון מסך טעינה GTA) -->
+    <div class="stage-layer">
+      <div id="slot-0" class="stage-slot slot-hero">
+        <img alt="" decoding="async" />
+        <span class="slot-label"></span>
+      </div>
+      <div id="slot-1" class="stage-slot slot-left">
+        <img alt="" decoding="async" />
+        <span class="slot-label"></span>
+      </div>
+      <div id="slot-2" class="stage-slot slot-right">
+        <img alt="" decoding="async" />
+        <span class="slot-label"></span>
+      </div>
+    </div>
 
-      <div id="passInputGroup">
-        <label for="passcode">סיסמת הערב (מוזנת פעם אחת)</label>
-        <input id="passcode" type="password" placeholder="מהשלט" required />
+    <!-- דקלים קדמיים מתנועעים -->
+    <svg class="palm palm-left" viewBox="0 0 220 400" xmlns="http://www.w3.org/2000/svg">
+      <path d="M18,400 C36,300 44,200 72,112 L84,116 C64,204 54,304 42,400 Z" fill="#07030e" />
+      <g transform="translate(76,114)" fill="#07030e">
+        <path d="M0,0 C-42,-28 -78,-14 -102,16 C-70,-2 -38,-4 0,8 Z" />
+        <path d="M0,0 C-22,-54 -56,-68 -88,-52 C-52,-46 -26,-32 0,2 Z" />
+        <path d="M0,0 C12,-58 46,-76 82,-64 C48,-52 22,-32 2,4 Z" />
+        <path d="M0,0 C50,-32 94,-24 128,4 C88,-6 48,-8 4,8 Z" />
+        <path d="M0,0 C46,6 82,36 102,76 C70,44 38,24 2,10 Z" />
+      </g>
+    </svg>
+
+    <svg class="palm palm-right" viewBox="0 0 220 400" xmlns="http://www.w3.org/2000/svg">
+      <path d="M202,400 C184,300 176,200 148,112 L136,116 C156,204 166,304 178,400 Z" fill="#07030e" />
+      <g transform="translate(144,114)" fill="#07030e">
+        <path d="M0,0 C42,-28 78,-14 102,16 C70,-2 38,-4 0,8 Z" />
+        <path d="M0,0 C22,-54 56,-68 88,-52 C52,-46 26,-32 0,2 Z" />
+        <path d="M0,0 C-12,-58 -46,-76 -82,-64 C-48,-52 -22,-32 -2,4 Z" />
+        <path d="M0,0 C-50,-32 -94,-24 -128,4 C-88,-6 -48,-8 -4,8 Z" />
+        <path d="M0,0 C-46,6 -82,36 -102,76 C-70,44 -38,24 -2,10 Z" />
+      </g>
+    </svg>
+
+    <div class="scene-scrim"></div>
+    <div class="scanlines"></div>
+  </div>
+
+  <!-- ======= סרגל עליון קבוע ======= -->
+  <header class="hud-bar">
+    <div class="hud-brand">
+      <span class="hud-pill">VICE ’26 → ’41</span>
+      <span id="uploadCountBadge" class="hud-count" hidden>0 נעילות</span>
+    </div>
+    <div class="hud-actions">
+      <button type="button" id="userChipBtn" class="hud-btn" hidden>
+        <span id="userChipText"></span>
+      </button>
+      <button type="button" id="audioToggleBtn" class="hud-btn icon-only" aria-label="הפעל או השתק סאונד">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- ======= תוכן ראשי ======= -->
+  <main class="shell">
+
+    <!-- מסך 1: שער סיסמת הערב (חד-פעמי) -->
+    <section id="gateScreen" class="card gate-card">
+      <div class="badge-row">
+        <span class="badge-gold">DEC 2026</span>
+        <span class="badge-cyan">LOCKED UNTIL 2041</span>
+      </div>
+      <h1 class="vice-title">קפסולת הזמן<br />של המחלקה</h1>
+      <p class="subtitle">
+        הכניסו פעם אחת את סיסמת הערב מהשלט ותוכלו להעלות תמונות, סרטונים ומסרים שייפתחו בעוד 15 שנה.
+      </p>
+
+      <form id="gateForm" novalidate>
+        <label for="gatePassInput" class="field-label">סיסמת הערב</label>
+        <input
+          id="gatePassInput"
+          type="text"
+          dir="ltr"
+          class="big-input gate-input"
+          placeholder="VICE2026"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          required
+        />
+        <div id="gateError" class="inline-msg err" hidden></div>
+        <button type="submit" class="btn-primary">כניסה לקפסולה 🔓</button>
+      </form>
+    </section>
+
+    <!-- מסך 2: טופס העלאה ("מצב שיכורים" – אגודל אחד) -->
+    <section id="appScreen" class="card" hidden>
+      <div class="card-head">
+        <h2 class="section-title">מי משאיר מזכרת?</h2>
+        <span class="mini-tag">24/12/2026</span>
       </div>
 
-      <div id="savedPassBar" class="saved-pass-bar">
-        <span>✅ סיסמת הערב נשמרה במכשיר</span>
-        <button type="button" id="changePassBtn" class="btn-link-pass">שנה סיסמה</button>
+      <form id="capsuleForm" novalidate>
+        <!-- בחירה בלחיצה מהירה -->
+        <div id="rosterChips" class="roster-chips" aria-label="בחירה מהירה מהמחלקה"></div>
+
+        <!-- חיפוש / Autocomplete או שם חופשי -->
+        <div class="autocomplete-wrap">
+          <input
+            id="senderNameInput"
+            type="text"
+            class="big-input"
+            placeholder="או הקלד שם / כינוי..."
+            autocomplete="off"
+            required
+          />
+          <div id="nameDropdown" class="name-dropdown" hidden></div>
+        </div>
+
+        <!-- כפתורי מדיה גדולים -->
+        <div class="block-head">
+          <span class="field-label">תמונה או סרטון קצר (עד 15–20 שנ׳)</span>
+        </div>
+
+        <div class="media-grid">
+          <label class="media-btn media-pink" for="mediaPhotoInput">
+            <span class="media-emoji">📸</span>
+            <span class="media-txt">צלם</span>
+            <input id="mediaPhotoInput" type="file" accept="image/*" capture="environment" class="sr-file" />
+          </label>
+          <label class="media-btn media-cyan" for="mediaVideoInput">
+            <span class="media-emoji">🎥</span>
+            <span class="media-txt">סרטון</span>
+            <input id="mediaVideoInput" type="file" accept="video/*" capture="environment" class="sr-file" />
+          </label>
+          <label class="media-btn media-gold" for="mediaGalleryInput">
+            <span class="media-emoji">🖼️</span>
+            <span class="media-txt">גלריה</span>
+            <input id="mediaGalleryInput" type="file" accept="image/*,video/*" class="sr-file" />
+          </label>
+        </div>
+
+        <!-- תצוגה מקדימה -->
+        <div id="mediaPreview" class="preview-card" hidden>
+          <button type="button" id="clearMediaBtn" class="clear-btn">הסר ✕</button>
+          <div id="mediaPreviewBody" class="preview-body"></div>
+          <div class="preview-footer">
+            <span id="mediaMetaText" class="meta-pill"></span>
+            <span id="mediaWarnText" class="warn-pill" hidden></span>
+          </div>
+        </div>
+
+        <!-- הודעה + מחולל השראה -->
+        <div class="block-head row-between">
+          <label for="messageInput" class="field-label">מסר לעתיד (אופציונלי אם יש מדיה)</label>
+          <button type="button" id="promptIdeaBtn" class="idea-btn">🎲 תן לי רעיון</button>
+        </div>
+        <div id="promptHint" class="prompt-hint" hidden></div>
+        <textarea
+          id="messageInput"
+          class="big-textarea"
+          placeholder="מה בא לך להגיד לעצמך או לפלוגה ב-2041?"
+          rows="3"
+        ></textarea>
+
+        <div id="formError" class="inline-msg err" hidden></div>
+
+        <div id="retryBanner" class="retry-box" hidden>
+          <span>השליחה נתקעה, אבל הקובץ וההודעה עדיין שמורים כאן.</span>
+          <button type="button" id="retryBtn" class="btn-secondary">נסה שוב ↻</button>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-primary submit-main">
+          🔒 נעל בקפסולה ל-2041
+        </button>
+      </form>
+
+      <div class="card-footer">
+        <button type="button" id="logoutPassBtn" class="subtle-link">החלף סיסמת ערב</button>
       </div>
-
-      <label for="message">הודעה לעתיד (אופציונלי אם יש קובץ)</label>
-      <textarea id="message" placeholder="מה נסגר איתנו ב-2041?"></textarea>
-
-      <div class="dropzone">
-        <span class="drop-title">📸 צלם או בחר תמונה / סרטון</span>
-        <span class="drop-sub">מומלץ עד ~15MB לשליחה מהירה בנייד</span>
-        <input id="mediaInput" type="file" accept="image/*,video/*" />
-      </div>
-
-      <div id="previewBox" class="preview-box">
-        <button type="button" id="clearBtn" class="btn-clear">הסר ✕</button>
-        <div id="previewContent"></div>
-      </div>
-
-      <button type="submit" id="submitBtn" class="btn-submit">🔒 נעל לקפסולה</button>
-      <div id="msgBox" class="msg-box"></div>
-    </form>
-
-    <p class="footer-note">24/12/2026 • נסגר בסוף הערב • נפתח ב-2041</p>
+    </section>
   </main>
 
-  <script>
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzfczFJ5LY4ipWoE8lUXCtL7RRSr9kHYNwAjKT_iolJdZG5ECho0ypnud2LmJyG1ZVFtg/exec';
-    const STORAGE_PASS_KEY = 'vice_capsule_pass_2026';
-    const STORAGE_NAME_KEY = 'vice_capsule_name_2026';
-    const MAX_FILE_MB = 18;
+  <!-- ======= מסך טעינה נעול ======= -->
+  <div id="loadingOverlay" class="overlay loading-overlay" hidden>
+    <div class="loading-box">
+      <div class="neon-spinner"></div>
+      <div class="loading-title">שומר בקפסולת הזמן</div>
+      <p id="loadingPhrase" class="loading-phrase">מצפין ראיות ל-2041...</p>
+      <div class="progress-rail">
+        <div class="progress-bar"></div>
+      </div>
+    </div>
+  </div>
 
-    const form = document.getElementById('capsuleForm');
-    const senderNameInput = document.getElementById('senderName');
-    const passInputGroup = document.getElementById('passInputGroup');
-    const passcodeInput = document.getElementById('passcode');
-    const savedPassBar = document.getElementById('savedPassBar');
-    const changePassBtn = document.getElementById('changePassBtn');
-    const mediaInput = document.getElementById('mediaInput');
-    const previewBox = document.getElementById('previewBox');
-    const previewContent = document.getElementById('previewContent');
-    const clearBtn = document.getElementById('clearBtn');
-    const submitBtn = document.getElementById('submitBtn');
-    const msgBox = document.getElementById('msgBox');
+  <!-- ======= מסך MISSION PASSED! בסגנון GTA ======= -->
+  <div id="missionScreen" class="overlay mission-overlay" hidden>
+    <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
+    <div class="mission-card">
+      <div id="missionPortrait" class="mission-portrait" hidden>
+        <img alt="" />
+      </div>
 
-    let currentFile = null;
+      <div id="missionTitle" class="mission-title" dir="ltr">MISSION PASSED!</div>
 
-    function syncSavedPasscodeUI() {
-      const savedPass = localStorage.getItem(STORAGE_PASS_KEY);
-      if (savedPass) {
-        passcodeInput.value = savedPass;
-        passcodeInput.required = false;
-        passInputGroup.style.display = 'none';
-        savedPassBar.style.display = 'flex';
-      } else {
-        passcodeInput.required = true;
-        passInputGroup.style.display = 'block';
-        savedPassBar.style.display = 'none';
-      }
-    }
+      <div class="respect-row" dir="ltr">
+        <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l7.1-1.01L12 2z"/>
+        </svg>
+        <span>+RESPECT</span>
+        <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l7.1-1.01L12 2z"/>
+        </svg>
+      </div>
 
-    const savedName = localStorage.getItem(STORAGE_NAME_KEY);
-    if (savedName) {
-      senderNameInput.value = savedName;
-    }
-    syncSavedPasscodeUI();
+      <p id="missionSummary" class="mission-summary"></p>
 
-    changePassBtn.addEventListener('click', () => {
-      localStorage.removeItem(STORAGE_PASS_KEY);
-      passcodeInput.value = '';
-      syncSavedPasscodeUI();
-      passcodeInput.focus();
-    });
+      <div class="mission-actions">
+        <button type="button" id="sendAnotherBtn" class="btn-primary">📸 שלח עוד אחד</button>
+        <button type="button" id="switchUserBtn" class="btn-secondary">🔄 העבר טלפון לחבר</button>
+      </div>
+    </div>
+  </div>
 
-    function showMsg(text, kind) {
-      msgBox.textContent = text;
-      msgBox.className = 'msg-box ' + kind;
-    }
-
-    mediaInput.addEventListener('change', () => {
-      const file = mediaInput.files[0];
-      if (!file) return;
-
-      if (file.size > MAX_FILE_MB * 1024 * 1024) {
-        showMsg(`הקובץ גדול מדי (${(file.size / 1024 / 1024).toFixed(1)}MB). מומלץ עד ${MAX_FILE_MB}MB.`, 'err');
-        mediaInput.value = '';
-        return;
-      }
-
-      currentFile = file;
-      const objectUrl = URL.createObjectURL(file);
-      previewContent.innerHTML = '';
-
-      if (file.type.startsWith('video/')) {
-        const vid = document.createElement('video');
-        vid.src = objectUrl;
-        vid.controls = true;
-        previewContent.appendChild(vid);
-      } else {
-        const img = document.createElement('img');
-        img.src = objectUrl;
-        previewContent.appendChild(img);
-      }
-
-      previewBox.style.display = 'block';
-      msgBox.style.display = 'none';
-    });
-
-    clearBtn.addEventListener('click', () => {
-      currentFile = null;
-      mediaInput.value = '';
-      previewContent.innerHTML = '';
-      previewBox.style.display = 'none';
-    });
-
-    function toBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      const senderName = senderNameInput.value.trim();
-      const passcode = (passcodeInput.value || localStorage.getItem(STORAGE_PASS_KEY) || '').trim();
-      const message = document.getElementById('message').value.trim();
-
-      if (!passcode) {
-        showMsg('הזן את סיסמת הערב.', 'err');
-        return;
-      }
-
-      if (!message && !currentFile) {
-        showMsg('הזן הודעה או צרף תמונה / סרטון לפני הנעילה.', 'err');
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'מעלה לקפסולה... ⏳';
-      msgBox.style.display = 'none';
-
-      try {
-        const payload = { senderName, passcode, message };
-
-        if (currentFile) {
-          payload.fileName = currentFile.name;
-          payload.mimeType = currentFile.type || 'application/octet-stream';
-          payload.fileData = await toBase64(currentFile);
-        }
-
-        const res = await fetch(SCRIPT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json();
-
-        if (data.ok) {
-          localStorage.setItem(STORAGE_PASS_KEY, passcode);
-          if (senderName) {
-            localStorage.setItem(STORAGE_NAME_KEY, senderName);
-          }
-          syncSavedPasscodeUI();
-          showMsg('✅ ננעל בהצלחה בקפסולת הזמן! נתראה בדצמבר 2041.', 'ok');
-
-          document.getElementById('message').value = '';
-          currentFile = null;
-          mediaInput.value = '';
-          previewContent.innerHTML = '';
-          previewBox.style.display = 'none';
-        } else {
-          if (String(data.error || '').includes('סיסמת הערב שגויה')) {
-            localStorage.removeItem(STORAGE_PASS_KEY);
-            syncSavedPasscodeUI();
-          }
-          showMsg('שגיאה: ' + (data.error || 'לא ניתן לשמור'), 'err');
-        }
-      } catch (err) {
-        showMsg('תקלה בתקשורת. נסה שוב או בחר קובץ קל יותר.', 'err');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = '🔒 נעל לקפסולה';
-      }
-    });
-  </script>
+  <script src="roster.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
