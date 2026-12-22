@@ -1,28 +1,36 @@
 window.CAPSULE_CONFIG = {
   SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzfczFJ5LY4ipWoE8lUXCtL7RRSr9kHYNwAjKT_iolJdZG5ECho0ypnud2LmJyG1ZVFtg/exec',
-  // אופציונלי: הדבק כאן hash SHA-256 של הסיסמה באותיות גדולות (הפקודה למטה)
-  // כדי לתפוס טעות הקלדה עוד במסך הכניסה. כל עוד ריק, האימות קורה רק ב-Code.gs.
-  PASSCODE_HASH: '',
-  MAX_VIDEO_MB: 18,
+
+  // נתיבים מדויקים — כשמוסיפים תמונה אמיתית משנים שורה אחת (בלי ניסיונות fallback = בלי 404)
+  BG_PORTRAIT: 'assets/bg/vice-bg-portrait.svg',
+  BG_LANDSCAPE: 'assets/bg/vice-bg-landscape.svg',
+  SILHOUETTE: 'assets/brand/silhouette.svg',
+
+  HUD_LABEL: 'VICE CAPSULE · 24.12.26',
+
+  // 22MB וידאו ≈ 29.3MB אחרי Base64, מתחת לתקרת השרת (30MB)
+  MAX_VIDEO_MB: 22,
   MAX_IMAGE_DIM: 1600,
   IMAGE_QUALITY: 0.82,
-  STAGE_CYCLE_MS: 6800,
-  STAGE_STAGGER_MS: 850,
-  UPLOAD_TIMEOUT_IMAGE_MS: 30000,
-  UPLOAD_TIMEOUT_VIDEO_MS: 65000
+
+  VERIFY_TIMEOUT_MS: 12000,
+  STATUS_TIMEOUT_MS: 10000,
+  UPLOAD_TIMEOUT_IMAGE_MS: 45000,
+  UPLOAD_TIMEOUT_VIDEO_MS: 150000
 };
 
-// הוסף/ערוך כאן את כל המחלקה — אותם קבצים שקופים (PNG/WebP) מהפוסטר
+// { id, name, aliases, photo, accent }
+// photo נשאר '' עד שקיים קובץ אמיתי ב-assets/platoon/ (WebP/PNG שקוף, ~1000px גובה, רגליים בתחתית)
 window.PLATOON_ROSTER = [
-  { id: 'shitrit', name: 'שטרית', aliases: ['shitrit'], photo: 'assets/platoon/shitrit.webp', accent: '#ff2e93' },
-  { id: 'turgeman', name: 'תורגמן', aliases: ['turgeman', 'תורג\'מן'], photo: 'assets/platoon/1000426004.png', accent: '#ffbe3b' },
-  { id: 'david_maor', name: 'דוד מאור', aliases: ['david', 'maor', 'דוד', 'מאור'], photo: 'assets/platoon/1000426007.png', accent: '#a855f7' },
-  { id: 'esko', name: 'אסקו', aliases: ['esko', 'esco'], photo: 'assets/platoon/1000426019.png', accent: '#00f0ff' },
-  { id: 'farber', name: 'פרבר', aliases: ['farber'], photo: 'assets/platoon/1000426022.png', accent: '#ff2e93' },
-  { id: 'kobi', name: 'קובי', aliases: ['kobi'], photo: 'assets/platoon/1000426023.png', accent: '#ffbe3b' }
+  { id: 'shitrit', name: 'שטרית', aliases: ['shitrit'], photo: '', accent: '#ff3d8b' },
+  { id: 'turgeman', name: 'תורגמן', aliases: ['turgeman', 'תורג\'מן'], photo: '', accent: '#ffb347' },
+  { id: 'david_maor', name: 'דוד מאור', aliases: ['david', 'maor', 'דוד', 'מאור'], photo: '', accent: '#9b5cff' },
+  { id: 'esko', name: 'אסקו', aliases: ['esko', 'esco'], photo: '', accent: '#2ee6d6' },
+  { id: 'farber', name: 'פרבר', aliases: ['farber'], photo: '', accent: '#ff3d8b' },
+  { id: 'kobi', name: 'קובי', aliases: ['kobi'], photo: '', accent: '#ffb347' }
 ];
 
-// משפטי השראה לכפתור 🎲 "תן לי רעיון"
+// משפטי השראה לכפתור הקובייה
 window.MESSAGE_PROMPTS = [
   'איפה אתה רואה את עצמך ואת המחלקה בדצמבר 2041?',
   'מה ההימור הכי מטורף שלך על אחד מהחבר׳ה בעוד 15 שנה?',

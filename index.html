@@ -2,292 +2,233 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#090512" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
   <title>VICE CAPSULE 2026–2041</title>
-  <link rel="stylesheet" href="./style.css" />
+  <meta name="description" content="קפסולת הזמן של המחלקה. נפתחת בדצמבר 2041." />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="VICE CAPSULE 2026 → 2041" />
+  <meta property="og:description" content="משאירים ראיות לעצמנו של 2041. תמונה, סרטון או מסר." />
+  <meta property="og:url" content="https://dorcar3007.github.io/vice-capsule-2026/" />
+  <meta property="og:image" content="https://dorcar3007.github.io/vice-capsule-2026/assets/brand/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="apple-touch-icon" href="assets/brand/icon-180.png" />
+  <link rel="icon" type="image/png" href="assets/brand/icon-180.png" />
+
+  <link rel="preload" href="assets/fonts/secular-one-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/heebo-hebrew-500-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
-<body>
-  <!-- ======= רקע GTA VI חי (SVG + 3 משבצות דמויות שקופות) ======= -->
-  <div class="vice-scene" aria-hidden="true">
-    <div class="sky-gradient"></div>
-    <div class="starfield"></div>
+<body class="screen-gate">
+  <!-- ======= אייקונים (stroke SVG) ======= -->
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3.5 8.5h3.2l1.8-2.8h7l1.8 2.8h3.2v10.8h-17z" /><circle cx="12" cy="13.6" r="3.6" /></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.8" y="6.2" width="13" height="11.6" rx="1" /><path d="M15.8 10.2l5.4-3v9.6l-5.4-3" /></symbol>
+    <symbol id="i-gallery" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1" /><circle cx="8.6" cy="9.4" r="1.7" /><path d="M21 15.5l-5-5-9.5 9.5" /></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.8" y="10.6" width="14.4" height="10" rx="1" /><path d="M8 10.6V7.8a4 4 0 0 1 8 0v2.8" /><path d="M12 14.6v2.2" /></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="2.6" /><circle cx="8.4" cy="8.4" r="1.35" fill="currentColor" stroke="none" /><circle cx="15.6" cy="8.4" r="1.35" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.35" fill="currentColor" stroke="none" /><circle cx="8.4" cy="15.6" r="1.35" fill="currentColor" stroke="none" /><circle cx="15.6" cy="15.6" r="1.35" fill="currentColor" stroke="none" /></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3.5 9.2h3.8l5-4v13.6l-5-4H3.5z" /><path d="M15.6 9.3a3.8 3.8 0 0 1 0 5.4" /><path d="M18.3 6.6a7.6 7.6 0 0 1 0 10.8" /></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3.5 9.2h3.8l5-4v13.6l-5-4H3.5z" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.3l-5.8 3.3 1.3-6.6-4.9-4.5 6.6-.8z" /></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4" /><path d="M2.8 20.4c1-4 3.9-6.2 7.2-6.2s6.2 2.2 7.2 6.2" /><path d="M19.4 7.6v6M16.4 10.6h6" /></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4.2 12a7.8 7.8 0 1 0 2.3-5.5" /><path d="M4.2 3.8v5h5" /></symbol>
+    <symbol id="i-phone-rotate" viewBox="0 0 24 24"><rect x="7.2" y="2.8" width="9.6" height="18.4" rx="1.6" /><path d="M10.6 18h2.8" /><path d="M20.6 9.2a9 9 0 0 0-3-4.6M3.4 14.8a9 9 0 0 0 3 4.6" /></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.4 4.4L19 7.4" /></symbol>
+  </svg>
 
-    <!-- שמש רטרו מפוספסת Vice City -->
-    <svg class="vice-sun" viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="sunGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#fff07c" />
-          <stop offset="35%" stop-color="#ff9f1c" />
-          <stop offset="70%" stop-color="#ff2e93" />
-          <stop offset="100%" stop-color="#8b2cf5" />
-        </linearGradient>
-        <mask id="sunSlices">
-          <rect width="260" height="260" fill="#fff" />
-          <rect x="0" y="132" width="260" height="5" fill="#000" />
-          <rect x="0" y="150" width="260" height="7" fill="#000" />
-          <rect x="0" y="171" width="260" height="9" fill="#000" />
-          <rect x="0" y="195" width="260" height="12" fill="#000" />
-          <rect x="0" y="222" width="260" height="16" fill="#000" />
-        </mask>
-      </defs>
-      <circle cx="130" cy="130" r="118" fill="url(#sunGrad)" mask="url(#sunSlices)" />
-    </svg>
-
-    <!-- מסוק משטרתי מרחף עם רוטור מסתובב ואור מהבהב -->
-    <div class="chopper-track">
-      <svg class="chopper" viewBox="0 0 140 52" xmlns="http://www.w3.org/2000/svg">
-        <g class="rotor-spin">
-          <rect x="14" y="6" width="84" height="3.2" rx="1.6" fill="#0c0717" />
-        </g>
-        <rect x="54" y="8" width="4" height="8" fill="#0c0717" />
-        <path d="M36 22 C44 13, 66 13, 74 22 L106 24 L118 16 L123 18 L119 30 L107 29 L76 31 C68 38, 42 38, 34 31 Z" fill="#0c0717" />
-        <path d="M40 23 C46 17, 57 17, 61 23 Z" fill="#00f0ff" opacity="0.32" />
-        <path d="M40 36 L68 36 M45 31 L44 36 M63 31 L64 36" stroke="#0c0717" stroke-width="2.6" stroke-linecap="round" />
-        <circle class="chopper-beacon" cx="117" cy="18" r="2.6" fill="#ff2e93" />
-        <circle class="chopper-search" cx="40" cy="33" r="2.2" fill="#00f0ff" />
-      </svg>
+  <!-- ======= סצנה: רקע, גריידינג, דמויות A/B, אובך, גריין, וינייטה ======= -->
+  <div class="scene" aria-hidden="true">
+    <img id="sceneBg" class="scene-bg" alt="" decoding="async" />
+    <div class="scene-grade"></div>
+    <div id="stage" class="stage">
+      <div class="actor"><img alt="" decoding="async" /></div>
+      <div class="actor"><img alt="" decoding="async" /></div>
+      <div class="actor"><img alt="" decoding="async" /></div>
+      <div class="actor"><img alt="" decoding="async" /></div>
     </div>
-
-    <!-- קו רקיע -->
-    <svg class="skyline" viewBox="0 0 1200 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-      <path fill="#0b0618" d="M0,220 L0,160 L38,160 L38,125 L70,125 L70,155 L92,155 L92,98 L128,98 L128,142 L152,142 L152,118 L184,118 L184,168 L220,168 L220,76 L262,76 L262,150 L290,150 L290,115 L330,115 L330,62 L352,40 L374,62 L374,148 L412,148 L412,102 L456,102 L456,158 L495,158 L495,124 L535,124 L535,84 L575,84 L575,166 L618,166 L618,108 L658,108 L658,144 L696,144 L696,72 L738,72 L738,136 L776,136 L776,112 L818,112 L818,52 L846,52 L858,28 L870,52 L898,52 L898,150 L936,150 L936,96 L978,96 L978,138 L1018,138 L1018,86 L1060,86 L1060,156 L1106,156 L1106,112 L1148,112 L1148,162 L1200,162 L1200,220 Z" />
-      <g fill="#00f0ff" opacity="0.55">
-        <rect x="104" y="112" width="4" height="4" /><rect x="114" y="128" width="4" height="4" />
-        <rect x="234" y="96" width="5" height="4" /><rect x="246" y="118" width="5" height="4" />
-        <rect x="344" y="78" width="5" height="5" /><rect x="358" y="102" width="5" height="4" />
-        <rect x="548" y="104" width="5" height="4" /><rect x="708" y="94" width="5" height="4" />
-        <rect x="836" y="72" width="6" height="4" /><rect x="862" y="98" width="6" height="4" />
-        <rect x="1032" y="106" width="5" height="4" />
-      </g>
-      <g fill="#ff2e93" opacity="0.6">
-        <rect x="232" y="136" width="5" height="4" /><rect x="340" y="124" width="6" height="4" />
-        <rect x="428" y="120" width="5" height="4" /><rect x="630" y="124" width="6" height="4" />
-        <rect x="844" y="122" width="6" height="4" /><rect x="950" y="116" width="5" height="4" />
-      </g>
-    </svg>
-
-    <!-- במת 3 דמויות המחלקה (תמונות שקופות בסגנון מסך טעינה GTA) -->
-    <div class="stage-layer">
-      <div id="slot-0" class="stage-slot slot-hero">
-        <img alt="" decoding="async" />
-        <span class="slot-label"></span>
-      </div>
-      <div id="slot-1" class="stage-slot slot-left">
-        <img alt="" decoding="async" />
-        <span class="slot-label"></span>
-      </div>
-      <div id="slot-2" class="stage-slot slot-right">
-        <img alt="" decoding="async" />
-        <span class="slot-label"></span>
-      </div>
-    </div>
-
-    <!-- דקלים קדמיים מתנועעים -->
-    <svg class="palm palm-left" viewBox="0 0 220 400" xmlns="http://www.w3.org/2000/svg">
-      <path d="M18,400 C36,300 44,200 72,112 L84,116 C64,204 54,304 42,400 Z" fill="#07030e" />
-      <g transform="translate(76,114)" fill="#07030e">
-        <path d="M0,0 C-42,-28 -78,-14 -102,16 C-70,-2 -38,-4 0,8 Z" />
-        <path d="M0,0 C-22,-54 -56,-68 -88,-52 C-52,-46 -26,-32 0,2 Z" />
-        <path d="M0,0 C12,-58 46,-76 82,-64 C48,-52 22,-32 2,4 Z" />
-        <path d="M0,0 C50,-32 94,-24 128,4 C88,-6 48,-8 4,8 Z" />
-        <path d="M0,0 C46,6 82,36 102,76 C70,44 38,24 2,10 Z" />
-      </g>
-    </svg>
-
-    <svg class="palm palm-right" viewBox="0 0 220 400" xmlns="http://www.w3.org/2000/svg">
-      <path d="M202,400 C184,300 176,200 148,112 L136,116 C156,204 166,304 178,400 Z" fill="#07030e" />
-      <g transform="translate(144,114)" fill="#07030e">
-        <path d="M0,0 C42,-28 78,-14 102,16 C70,-2 38,-4 0,8 Z" />
-        <path d="M0,0 C22,-54 56,-68 88,-52 C52,-46 26,-32 0,2 Z" />
-        <path d="M0,0 C-12,-58 -46,-76 -82,-64 C-48,-52 -22,-32 -2,4 Z" />
-        <path d="M0,0 C-50,-32 -94,-24 -128,4 C-88,-6 -48,-8 -4,8 Z" />
-        <path d="M0,0 C-46,6 -82,36 -102,76 C-70,44 -38,24 -2,10 Z" />
-      </g>
-    </svg>
-
-    <div class="scene-scrim"></div>
-    <div class="scanlines"></div>
+    <div class="actor-tag" id="tag0"><span class="tag-kicker" dir="ltr">PLATOON</span><span class="tag-name"></span></div>
+    <div class="actor-tag" id="tag1"><span class="tag-kicker" dir="ltr">PLATOON</span><span class="tag-name"></span></div>
+    <div class="scene-haze"></div>
+    <div id="sceneFlash" class="scene-flash"></div>
+    <div class="scene-grain"></div>
+    <div class="scene-vignette"></div>
   </div>
+  <div class="letterbox letterbox-top" aria-hidden="true"></div>
+  <div class="letterbox letterbox-bottom" aria-hidden="true"></div>
 
-  <!-- ======= סרגל עליון קבוע ======= -->
-  <header class="hud-bar">
-    <div class="hud-brand">
-      <span class="hud-pill">VICE ’26 → ’41</span>
-      <span id="uploadCountBadge" class="hud-count" hidden>0 נעילות</span>
-    </div>
-    <div class="hud-actions">
-      <button type="button" id="userChipBtn" class="hud-btn" hidden>
-        <span id="userChipText"></span>
-      </button>
-      <button type="button" id="audioToggleBtn" class="hud-btn icon-only" aria-label="הפעל או השתק סאונד">
-        🔊
-      </button>
-    </div>
+  <!-- ======= HUD ======= -->
+  <header class="hud">
+    <div id="hudLabel" class="hud-label" dir="ltr">VICE CAPSULE · 24.12.26</div>
+    <div id="wantedStars" class="hud-stars" dir="ltr" role="img" aria-label="0 העלאות הערב"></div>
+    <button type="button" id="muteBtn" class="icon-btn" aria-pressed="false" aria-label="השתק סאונד">
+      <svg class="icon icon-sound"><use href="#i-sound" /></svg>
+      <svg class="icon icon-mute"><use href="#i-mute" /></svg>
+    </button>
   </header>
 
-  <!-- ======= תוכן ראשי ======= -->
   <main class="shell">
+    <!-- ======= שער ======= -->
+    <section id="gateScreen" class="panel gate" aria-labelledby="gateTitle">
+      <h1 id="gateTitle" class="wordmark" dir="ltr">
+        <span class="wordmark-top">VICE</span>
+        <span class="wordmark-bottom">CAPSULE</span>
+      </h1>
+      <p class="gate-sub">קפסולת הזמן של המחלקה · <span dir="ltr">2026 → 2041</span></p>
 
-    <!-- מסך 1: שער סיסמת הערב (חד-פעמי) -->
-    <section id="gateScreen" class="card gate-card">
-      <div class="badge-row">
-        <span class="badge-gold">DEC 2026</span>
-        <span class="badge-cyan">LOCKED UNTIL 2041</span>
-      </div>
-      <h1 class="vice-title">קפסולת הזמן<br />של המחלקה</h1>
-      <p class="subtitle">
-        הכניסו פעם אחת את סיסמת הערב מהשלט ותוכלו להעלות תמונות, סרטונים ומסרים שייפתחו בעוד 15 שנה.
-      </p>
-
-      <form id="gateForm" novalidate>
-        <label for="gatePassInput" class="field-label">סיסמת הערב</label>
-        <input
-          id="gatePassInput"
-          type="text"
-          dir="ltr"
-          class="big-input gate-input"
-          placeholder="VICE2026"
-          autocomplete="off"
-          autocapitalize="characters"
-          spellcheck="false"
-          required
-        />
-        <div id="gateError" class="inline-msg err" hidden></div>
-        <button type="submit" class="btn-primary">כניסה לקפסולה 🔓</button>
+      <form id="gateForm" class="gate-form" novalidate autocomplete="off">
+        <label for="gateInput" class="label">קוד הערב מהשלט</label>
+        <input id="gateInput" class="field field-code" type="text" dir="ltr" maxlength="40"
+               autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+        <p id="gateMsg" class="msg" role="status" aria-live="polite" hidden></p>
+        <button type="submit" id="gateBtn" class="btn btn-primary btn-xl" data-sfx="tap">
+          <svg class="icon"><use href="#i-lock" /></svg>
+          <span id="gateBtnLabel">פתח את הכספת</span>
+        </button>
       </form>
     </section>
 
-    <!-- מסך 2: טופס העלאה ("מצב שיכורים" – אגודל אחד) -->
-    <section id="appScreen" class="card" hidden>
-      <div class="card-head">
-        <h2 class="section-title">מי משאיר מזכרת?</h2>
-        <span class="mini-tag">24/12/2026</span>
-      </div>
+    <!-- ======= מסך ראשי: יעדי משימה ======= -->
+    <section id="appScreen" class="panel app" aria-labelledby="appTitle" hidden>
+      <header class="mission-head">
+        <span class="kicker" dir="ltr">MISSION · 2041</span>
+        <h1 id="appTitle" class="title-he">משאירים ראיות</h1>
+      </header>
 
-      <form id="capsuleForm" novalidate>
-        <!-- בחירה בלחיצה מהירה -->
-        <div id="rosterChips" class="roster-chips" aria-label="בחירה מהירה מהמחלקה"></div>
+      <form id="capsuleForm" novalidate autocomplete="off">
+        <ol class="objectives">
+          <li id="objWho" class="objective">
+            <div class="obj-head">
+              <span class="obj-check"><svg class="icon check-icon"><use href="#i-check" /></svg></span>
+              <h2 class="obj-title"><span class="obj-en" dir="ltr">WHO ARE YOU?</span><span class="obj-he">מי אתה?</span></h2>
+            </div>
+            <div id="rosterChips" class="chips" role="group" aria-label="בחר את השם שלך"></div>
+            <div class="name-row">
+              <label for="nameInput" class="sr-only">חיפוש שם או שם אחר</label>
+              <input id="nameInput" class="field" type="text" maxlength="40" placeholder="חיפוש שם..."
+                     autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" />
+              <div id="nameDropdown" class="dropdown" hidden></div>
+            </div>
+          </li>
 
-        <!-- חיפוש / Autocomplete או שם חופשי -->
-        <div class="autocomplete-wrap">
-          <input
-            id="senderNameInput"
-            type="text"
-            class="big-input"
-            placeholder="או הקלד שם / כינוי..."
-            autocomplete="off"
-            required
-          />
-          <div id="nameDropdown" class="name-dropdown" hidden></div>
-        </div>
+          <li id="objMedia" class="objective">
+            <div class="obj-head">
+              <span class="obj-check"><svg class="icon check-icon"><use href="#i-check" /></svg></span>
+              <h2 class="obj-title"><span class="obj-en" dir="ltr">ADD EVIDENCE</span><span class="obj-he">תמונה או סרטון</span></h2>
+            </div>
+            <div id="mediaTiles" class="tiles">
+              <label class="tile" data-sfx="tap">
+                <input id="photoInput" class="file-input" type="file" accept="image/*" capture="environment" />
+                <svg class="icon icon-lg"><use href="#i-camera" /></svg>
+                <span class="tile-label">צלם</span>
+              </label>
+              <label class="tile" data-sfx="tap">
+                <input id="videoInput" class="file-input" type="file" accept="video/*" capture="environment" />
+                <svg class="icon icon-lg"><use href="#i-video" /></svg>
+                <span class="tile-label">סרטון</span>
+              </label>
+              <label class="tile" data-sfx="tap">
+                <input id="galleryInput" class="file-input" type="file" accept="image/*,video/*" />
+                <svg class="icon icon-lg"><use href="#i-gallery" /></svg>
+                <span class="tile-label">גלריה</span>
+              </label>
+            </div>
 
-        <!-- כפתורי מדיה גדולים -->
-        <div class="block-head">
-          <span class="field-label">תמונה או סרטון קצר (עד 15–20 שנ׳)</span>
-        </div>
+            <div id="preview" class="preview" hidden>
+              <div id="previewMedia" class="preview-media"></div>
+              <div class="preview-side">
+                <span id="previewText" class="preview-text"></span>
+                <button type="button" id="removeMediaBtn" class="btn btn-ghost" data-sfx="tap">
+                  <svg class="icon"><use href="#i-x" /></svg><span>הסר</span>
+                </button>
+              </div>
+            </div>
+            <div id="undoBar" class="undo" hidden>
+              <span>המדיה הוסרה</span>
+              <button type="button" id="undoBtn" class="btn btn-ghost" data-sfx="select">בטל</button>
+              <span class="undo-timer"></span>
+            </div>
+          </li>
 
-        <div class="media-grid">
-          <label class="media-btn media-pink" for="mediaPhotoInput">
-            <span class="media-emoji">📸</span>
-            <span class="media-txt">צלם</span>
-            <input id="mediaPhotoInput" type="file" accept="image/*" capture="environment" class="sr-file" />
-          </label>
-          <label class="media-btn media-cyan" for="mediaVideoInput">
-            <span class="media-emoji">🎥</span>
-            <span class="media-txt">סרטון</span>
-            <input id="mediaVideoInput" type="file" accept="video/*" capture="environment" class="sr-file" />
-          </label>
-          <label class="media-btn media-gold" for="mediaGalleryInput">
-            <span class="media-emoji">🖼️</span>
-            <span class="media-txt">גלריה</span>
-            <input id="mediaGalleryInput" type="file" accept="image/*,video/*" class="sr-file" />
-          </label>
-        </div>
+          <li id="objSay" class="objective">
+            <div class="obj-head">
+              <span class="obj-check"><svg class="icon check-icon"><use href="#i-check" /></svg></span>
+              <h2 class="obj-title"><span class="obj-en" dir="ltr">SAY SOMETHING</span><span class="obj-he">מסר לעתיד · לא חובה</span></h2>
+            </div>
+            <button type="button" id="diceBtn" class="btn btn-ghost btn-dice" data-sfx="select">
+              <svg class="icon"><use href="#i-dice" /></svg><span>תן לי רעיון</span>
+            </button>
+            <label for="messageInput" class="sr-only">מסר לעתיד</label>
+            <textarea id="messageInput" class="field field-area" rows="3" maxlength="4000"
+                      placeholder="מה בא לך להגיד לעצמך או לפלוגה ב-2041?"></textarea>
+          </li>
+        </ol>
 
-        <!-- תצוגה מקדימה -->
-        <div id="mediaPreview" class="preview-card" hidden>
-          <button type="button" id="clearMediaBtn" class="clear-btn">הסר ✕</button>
-          <div id="mediaPreviewBody" class="preview-body"></div>
-          <div class="preview-footer">
-            <span id="mediaMetaText" class="meta-pill"></span>
-            <span id="mediaWarnText" class="warn-pill" hidden></span>
-          </div>
-        </div>
+        <p id="formMsg" class="msg" role="status" aria-live="polite" hidden></p>
 
-        <!-- הודעה + מחולל השראה -->
-        <div class="block-head row-between">
-          <label for="messageInput" class="field-label">מסר לעתיד (אופציונלי אם יש מדיה)</label>
-          <button type="button" id="promptIdeaBtn" class="idea-btn">🎲 תן לי רעיון</button>
-        </div>
-        <div id="promptHint" class="prompt-hint" hidden></div>
-        <textarea
-          id="messageInput"
-          class="big-textarea"
-          placeholder="מה בא לך להגיד לעצמך או לפלוגה ב-2041?"
-          rows="3"
-        ></textarea>
-
-        <div id="formError" class="inline-msg err" hidden></div>
-
-        <div id="retryBanner" class="retry-box" hidden>
-          <span>השליחה נתקעה, אבל הקובץ וההודעה עדיין שמורים כאן.</span>
-          <button type="button" id="retryBtn" class="btn-secondary">נסה שוב ↻</button>
-        </div>
-
-        <button type="submit" id="submitBtn" class="btn-primary submit-main">
-          🔒 נעל בקפסולה ל-2041
+        <button type="button" id="inlineSubmit" class="btn btn-primary btn-xl submit-btn submit-inline">
+          <span class="submit-fill"></span>
+          <span class="submit-label"></span>
         </button>
       </form>
-
-      <div class="card-footer">
-        <button type="button" id="logoutPassBtn" class="subtle-link">החלף סיסמת ערב</button>
-      </div>
     </section>
   </main>
 
-  <!-- ======= מסך טעינה נעול ======= -->
-  <div id="loadingOverlay" class="overlay loading-overlay" hidden>
-    <div class="loading-box">
-      <div class="neon-spinner"></div>
-      <div class="loading-title">שומר בקפסולת הזמן</div>
-      <p id="loadingPhrase" class="loading-phrase">מצפין ראיות ל-2041...</p>
-      <div class="progress-rail">
-        <div class="progress-bar"></div>
+  <!-- ======= כפתור שליחה דביק (אזור האגודל) ======= -->
+  <div id="submitBar" class="submit-bar" hidden>
+    <button type="button" id="submitBtn" class="btn btn-primary btn-xl submit-btn">
+      <span class="submit-fill"></span>
+      <span class="submit-label" aria-live="polite"></span>
+    </button>
+  </div>
+
+  <!-- ======= BUSTED ======= -->
+  <div id="bustedFlash" class="busted" aria-hidden="true" hidden><span dir="ltr">BUSTED</span></div>
+
+  <!-- ======= MISSION PASSED ======= -->
+  <div id="passedScreen" class="overlay passed" role="dialog" aria-modal="true" aria-labelledby="passedTitle" hidden>
+    <img id="passedHero" class="passed-hero" alt="" hidden />
+    <div class="passed-content">
+      <div id="passedTitle" class="passed-title" dir="ltr">MISSION PASSED</div>
+      <div class="passed-respect" dir="ltr">RESPECT +</div>
+      <p id="passedSummary" class="passed-summary" aria-live="polite"></p>
+      <div class="overlay-actions">
+        <button type="button" id="anotherBtn" class="btn btn-primary btn-xl" data-sfx="tap">
+          <svg class="icon"><use href="#i-camera" /></svg><span>עוד אחד</span>
+        </button>
+        <button type="button" id="passPhoneBtn" class="btn btn-secondary btn-xl" data-sfx="tap">
+          <svg class="icon"><use href="#i-user-plus" /></svg><span>העבר את הטלפון</span>
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- ======= מסך MISSION PASSED! בסגנון GTA ======= -->
-  <div id="missionScreen" class="overlay mission-overlay" hidden>
-    <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
-    <div class="mission-card">
-      <div id="missionPortrait" class="mission-portrait" hidden>
-        <img alt="" />
-      </div>
-
-      <div id="missionTitle" class="mission-title" dir="ltr">MISSION PASSED!</div>
-
-      <div class="respect-row" dir="ltr">
-        <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="currentColor" d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l7.1-1.01L12 2z"/>
-        </svg>
-        <span>+RESPECT</span>
-        <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="currentColor" d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l7.1-1.01L12 2z"/>
-        </svg>
-      </div>
-
-      <p id="missionSummary" class="mission-summary"></p>
-
-      <div class="mission-actions">
-        <button type="button" id="sendAnotherBtn" class="btn-primary">📸 שלח עוד אחד</button>
-        <button type="button" id="switchUserBtn" class="btn-secondary">🔄 העבר טלפון לחבר</button>
-      </div>
+  <!-- ======= MISSION FAILED / STILL SAVING ======= -->
+  <div id="outcomeScreen" class="overlay outcome" role="dialog" aria-modal="true" aria-labelledby="outcomeTitle" hidden>
+    <div class="outcome-content">
+      <div id="outcomeTitle" class="outcome-title" dir="ltr">MISSION FAILED</div>
+      <p id="outcomeText" class="outcome-text" aria-live="polite"></p>
+      <div id="outcomeThumb" class="outcome-thumb" hidden></div>
+      <button type="button" id="outcomeAction" class="btn btn-danger btn-xxl" data-sfx="tap">
+        <svg class="icon"><use href="#i-retry" /></svg><span id="outcomeActionLabel">נסה שוב</span>
+      </button>
+      <button type="button" id="outcomeBack" class="btn btn-ghost btn-xl" data-sfx="tap">חזרה לטופס</button>
     </div>
   </div>
 
-  <script src="roster.js"></script>
-  <script src="app.js"></script>
+  <!-- ======= סובב את הטלפון ======= -->
+  <div id="rotateLayer" class="rotate" hidden>
+    <svg class="icon icon-xl"><use href="#i-phone-rotate" /></svg>
+    <p>סובב את הטלפון לעמידה</p>
+  </div>
+
+  <script src="roster.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
