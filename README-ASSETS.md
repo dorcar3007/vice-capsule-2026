@@ -17,7 +17,7 @@
 Rules:
 - `photo: ''` means "no image yet". The member still gets a chip (silhouette) but never appears on the loading-screen stage. There are no fallback URLs, so a missing file never causes a request.
 - When you add a real backdrop, change `BG_PORTRAIT` / `BG_LANDSCAPE` to the `.webp` path.
-- After every change, raise `?v=4` to `?v=5` (and so on) on `style.css`, `roster.js` and `app.js` in `index.html`.
+- After every change, raise `?v=5` to `?v=6` (and so on) on `style.css`, `roster.js` and `app.js` in `index.html`.
 - The placeholder generator is `../vice-capsule-server/make_assets.py` (outside the site).
 
 ## Apps Script deploy

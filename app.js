@@ -42,7 +42,8 @@
     SAVING: 'השרת עדיין שומר את הקובץ. חכה רגע ובדוק שוב.',
     CODE_SHORT: 'הקלד את הקוד שעל השלט.',
     NEED_NAME: 'קודם בחר את השם שלך.',
-    NEED_CONTENT: 'צרף תמונה או סרטון, או כתוב משהו.'
+    NEED_CONTENT: 'צרף תמונה או סרטון, או כתוב משהו.',
+    NEED_PREPARING: 'רגע, מכין את התמונה.'
   };
 
   const els = {
@@ -80,9 +81,19 @@
     diceBtn: $('diceBtn'),
     messageInput: $('messageInput'),
     formMsg: $('formMsg'),
-    inlineSubmit: $('inlineSubmit'),
     submitBar: $('submitBar'),
     submitBtn: $('submitBtn'),
+    stepper: $('stepper'),
+    stepSegs: $('stepSegs'),
+    stepCount: $('stepCount'),
+    senderLine: $('senderLine'),
+    stepLive: $('stepLive'),
+    stepReview: $('stepReview'),
+    reviewCard: $('reviewCard'),
+    stepBack: $('stepBack'),
+    stepNext: $('stepNext'),
+    stepHint: $('stepHint'),
+    inlineNext: Array.from(document.querySelectorAll('.inline-next')),
 
     passedScreen: $('passedScreen'),
     passedHero: $('passedHero'),
@@ -603,6 +614,24 @@
   let prevDone = { who: false, media: false, say: false };
   let booted = false;
 
+  const STEPS = ['who', 'media', 'say', 'review'];
+  const STEP_TITLES = {
+    who: 'מי אתה?',
+    media: 'תמונה או סרטון',
+    say: 'מסר לעתיד',
+    review: 'בדיקה אחרונה'
+  };
+  let step = 'who';
+  let navLock = false;
+  let autoAdvanceT = 0;
+  let returnTo = null;
+  let pendingFinish = null;
+  let preparing = false;
+  let hintActive = false;
+  let hintBarT = 0;
+  let hintInlineT = 0;
+  let navKey = '';
+
   const currentName = () => (selectedMember ? selectedMember.name : els.nameInput.value.trim());
 
   function findMember(text) {
@@ -646,6 +675,8 @@
     els.submitBar.hidden = !app;
     if (!app) {
       els.gateBtnLabel.textContent = 'פתח את הכספת';
+    } else {
+      armGuard();
     }
   }
 
@@ -810,6 +841,7 @@
     other.appendChild(lbl);
     other.addEventListener('click', () => {
       feedback('select');
+      clearAutoAdvance();
       selectedMember = null;
       els.nameInput.value = '';
       els.nameInput.placeholder = 'כתוב את השם שלך';
@@ -846,6 +878,11 @@
       const chip = chipEl || els.rosterChips.querySelector(`.chip[data-id="${CSS.escape(member.id)}"]`);
       if (chip) restartAnim(chip, 'is-sweeping');
       Stage.takeStage(member);
+      clearAutoAdvance();
+      autoAdvanceT = setTimeout(() => {
+        autoAdvanceT = 0;
+        if (step === 'who') onNext();
+      }, 350);
     }
   }
 
@@ -887,6 +924,12 @@
     setTimeout(() => { els.nameDropdown.hidden = true; }, 160);
     const n = currentName();
     if (n) store.set(STORE_KEYS.NAME, n);
+  });
+  els.nameInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    try { els.nameInput.blur(); } catch {}
+    onNext();
   });
 
   /* ================= Media ================= */
@@ -1068,35 +1111,40 @@
   async function handleFile(file) {
     if (!file || sending) return;
     const seq = ++mediaSeq;
+    preparing = true;
+    refresh();
     hideMsg(els.formMsg);
     finalizeUndo();
+    try {
+      const { type, kind } = detectType(file);
+      if (!kind) { rejectMedia(MSG.BAD_TYPE); return; }
 
-    const { type, kind } = detectType(file);
-    if (!kind) { rejectMedia(MSG.BAD_TYPE); return; }
-
-    if (kind === 'video') {
-      if (!ALLOWED.has(type)) { rejectMedia(MSG.BAD_TYPE); return; }
-      if (file.size > maxBytes()) {
-        rejectMedia(`הסרטון ארוך מדי (${fmtMB(file.size)}). צלם בערך 10 שניות ונסה שוב.`);
+      if (kind === 'video') {
+        if (!ALLOWED.has(type)) { rejectMedia(MSG.BAD_TYPE); return; }
+        if (file.size > maxBytes()) {
+          rejectMedia(`הסרטון ארוך מדי (${fmtMB(file.size)}). צלם בערך 10 שניות ונסה שוב.`);
+          return;
+        }
+        setMedia({ file, kind, type, name: file.name || 'video', origSize: file.size });
         return;
       }
-      setMedia({ file, kind, type, name: file.name || 'video', origSize: file.size });
-      return;
+
+      showMsg(els.formMsg, 'מכין את התמונה...', true);
+      let out = null;
+      try { out = await toJpeg(file, type); } catch { out = null; }
+      if (seq !== mediaSeq) return;
+      hideMsg(els.formMsg);
+
+      let m;
+      if (out) m = { file: out, kind: 'image', type: 'image/jpeg', name: out.name, origSize: file.size };
+      else if (ALLOWED.has(type)) m = { file, kind: 'image', type, name: file.name || 'photo', origSize: file.size };
+      else { rejectMedia(MSG.BAD_TYPE); return; }
+
+      if (m.file.size > maxBytes()) { rejectMedia(`הקובץ גדול מדי (${fmtMB(m.file.size)}). נסה תמונה אחרת.`); return; }
+      setMedia(m);
+    } finally {
+      if (seq === mediaSeq) { preparing = false; refresh(); }
     }
-
-    showMsg(els.formMsg, 'מכין את התמונה...', true);
-    let out = null;
-    try { out = await toJpeg(file, type); } catch { out = null; }
-    if (seq !== mediaSeq) return;
-    hideMsg(els.formMsg);
-
-    let m;
-    if (out) m = { file: out, kind: 'image', type: 'image/jpeg', name: out.name, origSize: file.size };
-    else if (ALLOWED.has(type)) m = { file, kind: 'image', type, name: file.name || 'photo', origSize: file.size };
-    else { rejectMedia(MSG.BAD_TYPE); return; }
-
-    if (m.file.size > maxBytes()) { rejectMedia(`הקובץ גדול מדי (${fmtMB(m.file.size)}). נסה תמונה אחרת.`); return; }
-    setMedia(m);
   }
 
   [els.photoInput, els.videoInput, els.galleryInput].forEach((input) => {
@@ -1122,51 +1170,393 @@
     restartAnim(els.messageInput, 'micro-shake');
   });
 
-  /* ================= Objectives + submit button ================= */
-  let submitState = '';
+  /* ================= Steps ================= */
+  function stepEl(name) {
+    return { who: els.objWho, media: els.objMedia, say: els.objSay, review: els.stepReview }[name];
+  }
 
-  function buildSubmitLabel(state) {
-    const frag = document.createDocumentFragment();
-    if (state === 'ready') {
-      frag.appendChild(svgIcon('i-lock'));
-      const en = document.createElement('span');
-      en.className = 'en';
-      en.setAttribute('dir', 'ltr');
-      en.textContent = 'LOCK IT IN';
-      frag.appendChild(en);
-    } else if (state === 'sending') {
-      const en = document.createElement('span');
-      en.className = 'en';
-      en.setAttribute('dir', 'ltr');
-      en.textContent = 'LOCKING…';
-      frag.appendChild(en);
+  function stepIndex(name) { return STEPS.indexOf(name); }
+
+  function prevStep() {
+    const i = stepIndex(step);
+    return i > 0 ? STEPS[i - 1] : 'who';
+  }
+
+  function nextStep() {
+    const i = stepIndex(step);
+    return i < STEPS.length - 1 ? STEPS[i + 1] : step;
+  }
+
+  function messageText() { return els.messageInput.value.trim(); }
+
+  function canLeave(name) {
+    if (name === 'who') return Boolean(currentName());
+    if (name === 'media') return !preparing;
+    if (name === 'say') return Boolean(media) || Boolean(messageText());
+    return true;
+  }
+
+  function canReach(target) {
+    const stop = stepIndex(target);
+    for (let i = 0; i < stop; i++) {
+      if (!canLeave(STEPS[i])) return false;
+    }
+    return true;
+  }
+
+  function firstFailing(target) {
+    const stop = stepIndex(target);
+    for (let i = 0; i < stop; i++) {
+      if (!canLeave(STEPS[i])) return STEPS[i];
+    }
+    return null;
+  }
+
+  function hintFor(name) {
+    if (name === 'who') return MSG.NEED_NAME;
+    if (name === 'media' && preparing) return MSG.NEED_PREPARING;
+    return MSG.NEED_CONTENT;
+  }
+
+  function clearAutoAdvance() {
+    if (autoAdvanceT) {
+      clearTimeout(autoAdvanceT);
+      autoAdvanceT = 0;
+    }
+  }
+
+  function clearHints() {
+    if (hintBarT) { clearTimeout(hintBarT); hintBarT = 0; }
+    if (hintInlineT) { clearTimeout(hintInlineT); hintInlineT = 0; }
+    hintActive = false;
+    if (els.stepHint) els.stepHint.hidden = true;
+  }
+
+  function armGuard() {
+    try {
+      if (history.state && history.state.guard === true) return;
+      history.replaceState({ root: true }, '');
+      history.pushState({ guard: true }, '');
+    } catch {}
+  }
+
+  function showStepEl(el) {
+    el.hidden = false;
+    el.removeAttribute('inert');
+  }
+
+  function hideStepEl(el) {
+    el.hidden = true;
+    el.setAttribute('inert', '');
+    el.classList.remove('is-animating', 'step-in-fwd', 'step-out-fwd', 'step-in-back', 'step-out-back');
+  }
+
+  function applyStep(name) {
+    if (!STEPS.includes(name)) name = 'who';
+    STEPS.forEach((s) => {
+      const el = stepEl(s);
+      if (s === name) showStepEl(el);
+      else hideStepEl(el);
+    });
+    step = name;
+    renderStepper();
+    renderNav({ force: true });
+    renderReview();
+  }
+
+  function goStep(name, opts) {
+    const user = Boolean(opts && opts.user);
+    if (sending) return;
+    if (!STEPS.includes(name) || name === step) return;
+    if (user && navLock) return;
+
+    if (pendingFinish) pendingFinish();
+
+    clearAutoAdvance();
+    clearHints();
+    if (step === 'media') finalizeUndo();
+    if (step === 'review') els.reviewCard.textContent = '';
+    if (name === 'review') returnTo = null;
+    if (!sending) hideMsg(els.formMsg);
+    if (name !== 'who') armGuard();
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch {}
+
+    const from = step;
+    const toEl = stepEl(name);
+    const fromEl = stepEl(from);
+    const forward = stepIndex(name) > stepIndex(from);
+    window.scrollTo(0, 0);
+
+    showStepEl(toEl);
+    step = name;
+    renderStepper();
+    renderNav({ force: true });
+    renderReview();
+
+    const title = toEl.querySelector('h2');
+    try { if (title) title.focus({ preventScroll: true }); } catch {}
+    const n = stepIndex(name) + 1;
+    els.stepLive.textContent = `שלב ${n} מתוך 4: ${STEP_TITLES[name]}`;
+
+    const finishInstant = () => {
+      hideStepEl(fromEl);
+      toEl.classList.remove('is-animating', 'step-in-fwd', 'step-out-fwd', 'step-in-back', 'step-out-back');
+      navLock = false;
+      pendingFinish = null;
+    };
+
+    navLock = true;
+
+    if (reduceMotion.matches) {
+      hideStepEl(fromEl);
+      pendingFinish = finishInstant;
+      setTimeout(() => { if (pendingFinish === finishInstant) finishInstant(); }, 250);
+      return;
+    }
+
+    const inCls = forward ? 'step-in-fwd' : 'step-in-back';
+    const outCls = forward ? 'step-out-fwd' : 'step-out-back';
+    toEl.classList.add('is-animating', inCls);
+    fromEl.hidden = false;
+    fromEl.classList.add('is-animating', outCls);
+
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      toEl.removeEventListener('animationend', onEnd);
+      hideStepEl(fromEl);
+      toEl.classList.remove('is-animating', inCls, outCls);
+      navLock = false;
+      pendingFinish = null;
+    };
+    const onEnd = (e) => { if (e.target === toEl) finish(); };
+    pendingFinish = finish;
+    toEl.addEventListener('animationend', onEnd);
+    setTimeout(() => { if (pendingFinish === finish) finish(); }, 360);
+  }
+
+  function renderStepper() {
+    const i = stepIndex(step);
+    els.stepCount.textContent = `שלב ${i + 1} מתוך 4`;
+    els.stepSegs.textContent = '';
+    STEPS.forEach((name, idx) => {
+      const filled = idx <= i;
+      const current = idx === i;
+      const tap = !current && canReach(name) && !sending;
+      const node = document.createElement(tap ? 'button' : 'span');
+      node.className = 'step-seg' + (filled ? ' is-filled' : '');
+      if (tap) {
+        node.type = 'button';
+        node.setAttribute('aria-label', `עבור לשלב ${idx + 1}: ${STEP_TITLES[name]}`);
+        node.addEventListener('click', () => goStep(name, { user: true }));
+      }
+      if (current) node.setAttribute('aria-current', 'step');
+      const fill = document.createElement('span');
+      fill.className = 'step-seg-fill';
+      node.appendChild(fill);
+      els.stepSegs.appendChild(node);
+    });
+
+    const who = currentName();
+    els.senderLine.textContent = '';
+    if (who) {
+      els.senderLine.hidden = false;
+      els.senderLine.appendChild(document.createTextNode(`שולח: ${who}`));
+      const sep = document.createTextNode(' · ');
+      els.senderLine.appendChild(sep);
+      const swap = document.createElement('button');
+      swap.type = 'button';
+      swap.className = 'link-btn';
+      swap.textContent = 'החלף';
+      swap.disabled = sending;
+      swap.addEventListener('click', () => goStep('who'));
+      els.senderLine.appendChild(swap);
+    } else {
+      els.senderLine.hidden = true;
+    }
+  }
+
+  function nextLabel() {
+    if (returnTo) return 'חזרה לסיכום';
+    if (step === 'who') return 'המשך';
+    if (step === 'media') {
+      if (preparing) return 'מכין…';
+      return media ? 'המשך' : 'דלג · רק מסר';
+    }
+    if (step === 'say') return (media && !messageText()) ? 'דלג' : 'המשך לסיכום';
+    return 'המשך';
+  }
+
+  function nextBlocked() {
+    if (preparing && step === 'media') return true;
+    if (returnTo) return !canReach('review');
+    return !canLeave(step);
+  }
+
+  function renderNav(opts) {
+    const force = Boolean(opts && opts.force);
+    const hasMedia = Boolean(media);
+    const hasText = Boolean(messageText());
+    const state = sending ? 'sending' : 'idle';
+    const key = `${step}|${state}|${hasMedia}|${hasText}|${returnTo}|${preparing}`;
+    if (!force && key === navKey) return;
+    navKey = key;
+
+    const onReview = step === 'review';
+    els.stepBack.hidden = step === 'who';
+    els.stepNext.hidden = onReview;
+    els.submitBtn.hidden = !onReview;
+    els.inlineNext.forEach((btn) => { btn.hidden = onReview; });
+
+    const label = nextLabel();
+    const blocked = nextBlocked();
+    const nextLabelEl = els.stepNext.querySelector('.step-next-label');
+    if (nextLabelEl) nextLabelEl.textContent = label;
+    els.stepNext.classList.toggle('is-blocked', blocked);
+    els.stepNext.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+
+    if (!hintActive) {
+      els.inlineNext.forEach((btn) => {
+        const lab = btn.querySelector('.inline-next-label');
+        if (lab) lab.textContent = label;
+      });
+    }
+    els.inlineNext.forEach((btn) => {
+      btn.classList.toggle('is-blocked', blocked);
+      btn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+    });
+
+    const submitLabel = els.submitBtn.querySelector('.submit-label');
+    submitLabel.textContent = '';
+    els.submitBtn.classList.toggle('is-sending', sending);
+    els.submitBtn.classList.toggle('is-blocked', false);
+    els.submitBtn.setAttribute('aria-disabled', sending ? 'true' : 'false');
+    if (sending) {
+      const he = document.createElement('span');
+      he.textContent = 'נועל…';
+      submitLabel.appendChild(he);
       const pct = document.createElement('span');
       pct.className = 'pct';
       pct.setAttribute('dir', 'ltr');
       pct.textContent = '0%';
-      frag.appendChild(pct);
+      submitLabel.appendChild(pct);
     } else {
+      submitLabel.appendChild(svgIcon('i-lock'));
       const he = document.createElement('span');
-      he.textContent = state === 'need-name' ? 'בחר את השם שלך' : 'צרף ראיה או כתוב משהו';
-      frag.appendChild(he);
+      he.textContent = 'נעל בקפסולה';
+      submitLabel.appendChild(he);
+      Progress.paint(0);
     }
-    return frag;
   }
 
   function renderSubmit() {
-    const hasContent = Boolean(media) || Boolean(els.messageInput.value.trim());
-    const state = sending ? 'sending' : !currentName() ? 'need-name' : !hasContent ? 'need-content' : 'ready';
-    if (state === submitState) return;
-    submitState = state;
-    [els.submitBtn, els.inlineSubmit].forEach((btn) => {
-      btn.classList.toggle('is-blocked', state === 'need-name' || state === 'need-content');
-      btn.classList.toggle('is-sending', state === 'sending');
-      btn.setAttribute('aria-disabled', state === 'ready' ? 'false' : 'true');
-      const label = btn.querySelector('.submit-label');
-      label.textContent = '';
-      label.appendChild(buildSubmitLabel(state));
-    });
-    if (state !== 'sending') Progress.paint(0);
+    renderNav({ force: true });
+    renderStepper();
+  }
+
+  function onNext() {
+    if (sending || navLock) return;
+    if (!canLeave(step)) { hint(hintFor(step)); return; }
+    if (returnTo) {
+      if (canReach('review')) { goStep('review', { user: true }); return; }
+      const fail = firstFailing('review');
+      hint(hintFor(fail || step));
+      return;
+    }
+    goStep(nextStep(), { user: true });
+  }
+
+  function renderReview() {
+    if (step !== 'review') return;
+    els.reviewCard.textContent = '';
+
+    const addRow = (kicker, value, go, thumb) => {
+      const row = document.createElement('div');
+      row.className = 'review-row';
+      if (thumb) row.appendChild(thumb);
+      const copy = document.createElement('div');
+      copy.className = 'review-copy';
+      const k = document.createElement('span');
+      k.className = 'review-kicker';
+      k.textContent = kicker;
+      const v = document.createElement('span');
+      v.className = 'review-val';
+      v.textContent = value;
+      copy.appendChild(k);
+      copy.appendChild(v);
+      row.appendChild(copy);
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'link-btn';
+      edit.textContent = 'ערוך';
+      edit.disabled = sending;
+      edit.addEventListener('click', () => {
+        returnTo = 'review';
+        goStep(go);
+      });
+      row.appendChild(edit);
+      els.reviewCard.appendChild(row);
+    };
+
+    addRow('שם', currentName() || '—', 'who');
+
+    let thumb = null;
+    let mediaVal = 'אין מדיה · הוסף';
+    if (media) {
+      thumb = document.createElement('div');
+      thumb.className = 'review-thumb';
+      const node = buildMediaNode(media);
+      if (media.kind === 'video') {
+        node.muted = true;
+        node.playsInline = true;
+        node.setAttribute('playsinline', '');
+        node.preload = 'metadata';
+        node.removeAttribute('autoplay');
+      }
+      thumb.appendChild(node);
+      mediaVal = media.kind === 'video' ? 'סרטון מצורף' : 'תמונה מצורפת';
+    }
+    addRow('מדיה', mediaVal, 'media', thumb);
+
+    const msg = messageText();
+    const preview = msg ? (msg.length > 80 ? `${msg.slice(0, 80)}…` : msg) : 'בלי מסר · הוסף';
+    addRow('מסר', preview, 'say');
+  }
+
+  function hint(text) {
+    feedback('error');
+    const typing = els.body.classList.contains('is-typing');
+    if (typing) {
+      hintActive = true;
+      const host = stepEl(step);
+      const btn = host && host.querySelector('.inline-next');
+      if (btn) {
+        const lab = btn.querySelector('.inline-next-label');
+        if (lab) lab.textContent = text;
+        punch(btn);
+      } else {
+        punch(els.stepNext);
+        els.stepHint.textContent = text;
+        els.stepHint.hidden = false;
+      }
+      if (hintInlineT) clearTimeout(hintInlineT);
+      hintInlineT = setTimeout(() => {
+        hintInlineT = 0;
+        hintActive = false;
+        if (els.stepHint) els.stepHint.hidden = true;
+        renderNav({ force: true });
+      }, 2500);
+      return;
+    }
+    punch(els.stepNext.hidden ? els.submitBtn : els.stepNext);
+    els.stepHint.textContent = text;
+    els.stepHint.hidden = false;
+    if (hintBarT) clearTimeout(hintBarT);
+    hintBarT = setTimeout(() => {
+      hintBarT = 0;
+      els.stepHint.hidden = true;
+    }, 2500);
   }
 
   function refresh() {
@@ -1183,7 +1573,8 @@
     });
     prevDone = done;
     if (ticked) setTimeout(() => feedback('tick'), 160);
-    renderSubmit();
+    renderNav();
+    renderStepper();
   }
 
   /* ================= Progress (staged) ================= */
@@ -1191,11 +1582,10 @@
     value: 0,
     timer: null,
     paint(v) {
-      [els.submitBtn, els.inlineSubmit].forEach((btn) => {
-        btn.querySelector('.submit-fill').style.transform = `scaleX(${v.toFixed(3)})`;
-        const pct = btn.querySelector('.pct');
-        if (pct) pct.textContent = `${Math.round(v * 100)}%`;
-      });
+      const fill = els.submitBtn.querySelector('.submit-fill');
+      if (fill) fill.style.transform = `scaleX(${v.toFixed(3)})`;
+      const pct = els.submitBtn.querySelector('.pct');
+      if (pct) pct.textContent = `${Math.round(v * 100)}%`;
     },
     set(v) {
       this.value = Math.max(this.value, Math.min(0.99, v));
@@ -1231,9 +1621,17 @@
   function lockForm(on) {
     els.capsuleForm.setAttribute('aria-busy', on ? 'true' : 'false');
     [els.nameInput, els.messageInput, els.photoInput, els.videoInput, els.galleryInput,
-      els.diceBtn, els.removeMediaBtn, els.undoBtn].forEach((el) => { el.disabled = on; });
+      els.diceBtn, els.removeMediaBtn, els.undoBtn, els.stepBack, els.stepNext].forEach((el) => {
+      if (el) el.disabled = on;
+    });
+    els.inlineNext.forEach((btn) => { btn.disabled = on; });
     els.rosterChips.querySelectorAll('.chip').forEach((c) => { c.disabled = on; });
     els.mediaTiles.querySelectorAll('.tile').forEach((t) => t.classList.toggle('is-disabled', on));
+    if (els.stepSegs) els.stepSegs.querySelectorAll('button').forEach((b) => { b.disabled = on; });
+    if (els.reviewCard) els.reviewCard.querySelectorAll('button').forEach((b) => { b.disabled = on; });
+    if (els.senderLine) els.senderLine.querySelectorAll('button').forEach((b) => { b.disabled = on; });
+    clearAutoAdvance();
+    if (on) clearHints();
   }
 
   const Wake = {
@@ -1413,11 +1811,8 @@
   }
 
   function blocked(kind) {
-    feedback('error');
-    const target = kind === 'name' ? els.objWho : els.objMedia;
-    showMsg(els.formMsg, kind === 'name' ? MSG.NEED_NAME : MSG.NEED_CONTENT);
-    target.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
-    punch(target);
+    goStep(kind === 'name' ? 'who' : 'media');
+    hint(kind === 'name' ? MSG.NEED_NAME : MSG.NEED_CONTENT);
   }
 
   function submitUpload() {
@@ -1453,8 +1848,16 @@
   }
 
   els.submitBtn.addEventListener('click', submitUpload);
-  els.inlineSubmit.addEventListener('pointerdown', (e) => e.preventDefault());
-  els.inlineSubmit.addEventListener('click', submitUpload);
+  els.stepNext.addEventListener('click', onNext);
+  els.stepBack.addEventListener('click', () => {
+    if (sending || navLock) return;
+    if (returnTo) returnTo = null;
+    goStep(prevStep(), { user: true });
+  });
+  els.inlineNext.forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => e.preventDefault());
+    btn.addEventListener('click', onNext);
+  });
   els.capsuleForm.addEventListener('submit', (e) => {
     e.preventDefault();
     try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch {}
@@ -1488,9 +1891,14 @@
           return;
         case 'TOO_BIG':
         case 'BAD_TYPE':
-        case 'EMPTY':
         case 'FULL':
+          goStep('media');
           rejectMedia(MSG[o.code]);
+          return;
+        case 'EMPTY':
+          goStep('say');
+          showMsg(els.formMsg, MSG.EMPTY);
+          feedback('error');
           return;
         default:
           showOutcome('failed', MSG[o.code] || MSG.SERVER, a);
@@ -1502,7 +1910,7 @@
 
   function showOutcome(mode, text, a) {
     els.outcomeScreen.dataset.mode = mode;
-    els.outcomeTitle.textContent = mode === 'saving' ? 'STILL SAVING' : 'MISSION FAILED';
+    els.outcomeTitle.textContent = mode === 'saving' ? 'Still Saving' : 'Mission Failed';
     els.outcomeText.textContent = text;
     els.outcomeActionLabel.textContent = mode === 'saving' ? 'בדוק שוב' : 'נסה שוב';
     els.outcomeThumb.textContent = '';
@@ -1522,7 +1930,10 @@
     if (els.outcomeScreen.dataset.mode === 'saving') checkAgain();
     else submitUpload();
   });
-  els.outcomeBack.addEventListener('click', hideOverlays);
+  els.outcomeBack.addEventListener('click', () => {
+    hideOverlays();
+    goStep('review');
+  });
 
   function onPassed(a) {
     uploadCount += 1;
@@ -1565,13 +1976,15 @@
     try { els.anotherBtn.focus({ preventScroll: true }); } catch {}
   }
 
-  els.anotherBtn.addEventListener('click', () => {
+  function goAnother() {
     hideOverlays();
-    window.scrollTo(0, 0);
-  });
+    returnTo = null;
+    goStep('media');
+  }
 
-  els.passPhoneBtn.addEventListener('click', () => {
+  function goPassPhone() {
     hideOverlays();
+    returnTo = null;
     selectedMember = null;
     els.nameInput.value = '';
     els.nameInput.placeholder = 'חיפוש שם...';
@@ -1581,7 +1994,30 @@
     renderStars(false);
     highlightChips();
     onNameChanged();
-    window.scrollTo(0, 0);
+    goStep('who');
+  }
+
+  els.anotherBtn.addEventListener('click', goAnother);
+  els.passPhoneBtn.addEventListener('click', goPassPhone);
+
+  window.addEventListener('popstate', () => {
+    clearAutoAdvance();
+    if (!els.gateScreen.hidden) return;
+    if (sending) { armGuard(); return; }
+    if (!els.passedScreen.hidden) {
+      goAnother();
+      armGuard();
+      return;
+    }
+    if (!els.outcomeScreen.hidden) {
+      hideOverlays();
+      goStep('review');
+      armGuard();
+      return;
+    }
+    if (step === 'who') return;
+    goStep(prevStep());
+    armGuard();
   });
 
   /* ================= Typing mode (sticky bar vs. keyboard) ================= */
@@ -1617,7 +2053,7 @@
   window.addEventListener('resize', checkOrientation);
 
   /* ================= Boot ================= */
-  els.hudLabel.textContent = CFG.HUD_LABEL || 'VICE CAPSULE';
+  els.hudLabel.textContent = CFG.HUD_LABEL || 'Vice Capsule';
   renderStars(false);
   renderChips();
 
@@ -1629,6 +2065,7 @@
   }
 
   refresh();
+  applyStep(savedName ? 'media' : 'who');
   booted = true;
   setScreen(pass ? 'app' : 'gate');
   checkOrientation();

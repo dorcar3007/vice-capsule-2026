@@ -6,11 +6,11 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
-  <title>VICE CAPSULE 2026–2041</title>
+  <title>Vice Capsule 2026–2041</title>
   <meta name="description" content="קפסולת הזמן של המחלקה. נפתחת בדצמבר 2041." />
 
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="VICE CAPSULE 2026 → 2041" />
+  <meta property="og:title" content="Vice Capsule 2026 → 2041" />
   <meta property="og:description" content="משאירים ראיות לעצמנו של 2041. תמונה, סרטון או מסר." />
   <meta property="og:url" content="https://dorcar3007.github.io/vice-capsule-2026/" />
   <meta property="og:image" content="https://dorcar3007.github.io/vice-capsule-2026/assets/brand/og.jpg" />
@@ -23,7 +23,8 @@
 
   <link rel="preload" href="assets/fonts/secular-one-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/heebo-hebrew-500-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="preload" href="assets/fonts/heebo-hebrew-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body class="screen-gate">
   <!-- ======= אייקונים (stroke SVG) ======= -->
@@ -53,8 +54,8 @@
       <div class="actor"><img alt="" decoding="async" /></div>
       <div class="actor"><img alt="" decoding="async" /></div>
     </div>
-    <div class="actor-tag" id="tag0"><span class="tag-kicker" dir="ltr">PLATOON</span><span class="tag-name"></span></div>
-    <div class="actor-tag" id="tag1"><span class="tag-kicker" dir="ltr">PLATOON</span><span class="tag-name"></span></div>
+    <div class="actor-tag" id="tag0"><span class="tag-kicker" dir="ltr">Platoon</span><span class="tag-name"></span></div>
+    <div class="actor-tag" id="tag1"><span class="tag-kicker" dir="ltr">Platoon</span><span class="tag-name"></span></div>
     <div class="scene-haze"></div>
     <div id="sceneFlash" class="scene-flash"></div>
     <div class="scene-grain"></div>
@@ -65,7 +66,7 @@
 
   <!-- ======= HUD ======= -->
   <header class="hud">
-    <div id="hudLabel" class="hud-label" dir="ltr">VICE CAPSULE · 24.12.26</div>
+    <div id="hudLabel" class="hud-label" dir="ltr">Vice Capsule · 24.12.26</div>
     <div id="wantedStars" class="hud-stars" dir="ltr" role="img" aria-label="0 העלאות הערב"></div>
     <button type="button" id="muteBtn" class="icon-btn" aria-pressed="false" aria-label="השתק סאונד">
       <svg class="icon icon-sound"><use href="#i-sound" /></svg>
@@ -77,15 +78,15 @@
     <!-- ======= שער ======= -->
     <section id="gateScreen" class="panel gate" aria-labelledby="gateTitle">
       <h1 id="gateTitle" class="wordmark" dir="ltr">
-        <span class="wordmark-top">VICE</span>
-        <span class="wordmark-bottom">CAPSULE</span>
+        <span class="wordmark-top">Vice</span>
+        <span class="wordmark-bottom">Capsule</span>
       </h1>
       <p class="gate-sub">קפסולת הזמן של המחלקה · <span dir="ltr">2026 → 2041</span></p>
 
       <form id="gateForm" class="gate-form" novalidate autocomplete="off">
         <label for="gateInput" class="label">קוד הערב מהשלט</label>
         <input id="gateInput" class="field field-code" type="text" dir="ltr" maxlength="40"
-               autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
         <p id="gateMsg" class="msg" role="status" aria-live="polite" hidden></p>
         <button type="submit" id="gateBtn" class="btn btn-primary btn-xl" data-sfx="tap">
           <svg class="icon"><use href="#i-lock" /></svg>
@@ -94,34 +95,43 @@
       </form>
     </section>
 
-    <!-- ======= מסך ראשי: יעדי משימה ======= -->
+    <!-- ======= מסך ראשי: ארבעה שלבים ======= -->
     <section id="appScreen" class="panel app" aria-labelledby="appTitle" hidden>
       <header class="mission-head">
-        <span class="kicker" dir="ltr">MISSION · 2041</span>
+        <span class="kicker">משימה · 2041</span>
         <h1 id="appTitle" class="title-he">משאירים ראיות</h1>
       </header>
 
+      <div id="stepper" class="stepper">
+        <div class="stepper-meta">
+          <span id="stepCount">שלב 1 מתוך 4</span>
+        </div>
+        <div id="stepSegs" class="stepper-segs"></div>
+        <p id="senderLine" class="sender-line" hidden></p>
+      </div>
+      <p id="stepLive" class="sr-only" aria-live="polite"></p>
+      <p id="formMsg" class="msg" role="status" aria-live="polite" hidden></p>
+
       <form id="capsuleForm" novalidate autocomplete="off">
-        <ol class="objectives">
-          <li id="objWho" class="objective">
-            <div class="obj-head">
-              <span class="obj-check"><svg class="icon check-icon"><use href="#i-check" /></svg></span>
-              <h2 class="obj-title"><span class="obj-en" dir="ltr">WHO ARE YOU?</span><span class="obj-he">מי אתה?</span></h2>
-            </div>
+        <div class="steps">
+          <section id="objWho" class="step" data-step="who">
+            <h2 class="step-title" tabindex="-1">מי אתה?</h2>
+            <p class="step-sub">בחר את השם שלך</p>
             <div id="rosterChips" class="chips" role="group" aria-label="בחר את השם שלך"></div>
             <div class="name-row">
               <label for="nameInput" class="sr-only">חיפוש שם או שם אחר</label>
               <input id="nameInput" class="field" type="text" maxlength="40" placeholder="חיפוש שם..."
-                     autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" />
+                     autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" />
               <div id="nameDropdown" class="dropdown" hidden></div>
             </div>
-          </li>
+            <button type="button" class="btn btn-primary btn-xl inline-next">
+              <span class="inline-next-label">המשך</span>
+            </button>
+          </section>
 
-          <li id="objMedia" class="objective">
-            <div class="obj-head">
-              <span class="obj-check"><svg class="icon check-icon"><use href="#i-check" /></svg></span>
-              <h2 class="obj-title"><span class="obj-en" dir="ltr">ADD EVIDENCE</span><span class="obj-he">תמונה או סרטון</span></h2>
-            </div>
+          <section id="objMedia" class="step" data-step="media" hidden inert>
+            <h2 class="step-title" tabindex="-1">תמונה או סרטון</h2>
+            <p class="step-sub">צלם עכשיו או בחר מהגלריה</p>
             <div id="mediaTiles" class="tiles">
               <label class="tile" data-sfx="tap">
                 <input id="photoInput" class="file-input" type="file" accept="image/*" capture="environment" />
@@ -154,49 +164,56 @@
               <button type="button" id="undoBtn" class="btn btn-ghost" data-sfx="select">בטל</button>
               <span class="undo-timer"></span>
             </div>
-          </li>
+          </section>
 
-          <li id="objSay" class="objective">
-            <div class="obj-head">
-              <span class="obj-check"><svg class="icon check-icon"><use href="#i-check" /></svg></span>
-              <h2 class="obj-title"><span class="obj-en" dir="ltr">SAY SOMETHING</span><span class="obj-he">מסר לעתיד · לא חובה</span></h2>
-            </div>
+          <section id="objSay" class="step" data-step="say" hidden inert>
+            <h2 class="step-title" tabindex="-1">מסר לעתיד</h2>
+            <p class="step-sub">מה תרצה להגיד לעצמך ב-2041?</p>
             <button type="button" id="diceBtn" class="btn btn-ghost btn-dice" data-sfx="select">
               <svg class="icon"><use href="#i-dice" /></svg><span>תן לי רעיון</span>
             </button>
             <label for="messageInput" class="sr-only">מסר לעתיד</label>
             <textarea id="messageInput" class="field field-area" rows="3" maxlength="4000"
                       placeholder="מה בא לך להגיד לעצמך או לפלוגה ב-2041?"></textarea>
-          </li>
-        </ol>
+            <button type="button" class="btn btn-primary btn-xl inline-next">
+              <span class="inline-next-label">המשך לסיכום</span>
+            </button>
+          </section>
 
-        <p id="formMsg" class="msg" role="status" aria-live="polite" hidden></p>
-
-        <button type="button" id="inlineSubmit" class="btn btn-primary btn-xl submit-btn submit-inline">
-          <span class="submit-fill"></span>
-          <span class="submit-label"></span>
-        </button>
+          <section id="stepReview" class="step" data-step="review" hidden inert>
+            <h2 class="step-title" tabindex="-1">בדיקה אחרונה</h2>
+            <p class="step-sub">ככה זה ייכנס לקפסולה</p>
+            <div id="reviewCard" class="review-card"></div>
+          </section>
+        </div>
       </form>
     </section>
   </main>
 
-  <!-- ======= כפתור שליחה דביק (אזור האגודל) ======= -->
+  <!-- ======= כפתור פעולה דביק (אזור האגודל) ======= -->
   <div id="submitBar" class="submit-bar" hidden>
-    <button type="button" id="submitBtn" class="btn btn-primary btn-xl submit-btn">
-      <span class="submit-fill"></span>
-      <span class="submit-label" aria-live="polite"></span>
-    </button>
+    <div class="submit-bar-inner">
+      <p id="stepHint" class="step-hint" hidden></p>
+      <button type="button" id="stepBack" class="btn btn-ghost btn-xl">חזרה</button>
+      <button type="button" id="stepNext" class="btn btn-primary btn-xl">
+        <span class="step-next-label">המשך</span>
+      </button>
+      <button type="button" id="submitBtn" class="btn btn-primary btn-xl submit-btn" hidden>
+        <span class="submit-fill"></span>
+        <span class="submit-label" aria-live="polite"></span>
+      </button>
+    </div>
   </div>
 
   <!-- ======= BUSTED ======= -->
-  <div id="bustedFlash" class="busted" aria-hidden="true" hidden><span dir="ltr">BUSTED</span></div>
+  <div id="bustedFlash" class="busted" aria-hidden="true" hidden><span dir="ltr">Busted</span></div>
 
   <!-- ======= MISSION PASSED ======= -->
   <div id="passedScreen" class="overlay passed" role="dialog" aria-modal="true" aria-labelledby="passedTitle" hidden>
     <img id="passedHero" class="passed-hero" alt="" hidden />
     <div class="passed-content">
-      <div id="passedTitle" class="passed-title" dir="ltr">MISSION PASSED</div>
-      <div class="passed-respect" dir="ltr">RESPECT +</div>
+      <div id="passedTitle" class="passed-title" dir="ltr">Mission Passed</div>
+      <div class="passed-respect" dir="ltr">Respect +</div>
       <p id="passedSummary" class="passed-summary" aria-live="polite"></p>
       <div class="overlay-actions">
         <button type="button" id="anotherBtn" class="btn btn-primary btn-xl" data-sfx="tap">
@@ -212,7 +229,7 @@
   <!-- ======= MISSION FAILED / STILL SAVING ======= -->
   <div id="outcomeScreen" class="overlay outcome" role="dialog" aria-modal="true" aria-labelledby="outcomeTitle" hidden>
     <div class="outcome-content">
-      <div id="outcomeTitle" class="outcome-title" dir="ltr">MISSION FAILED</div>
+      <div id="outcomeTitle" class="outcome-title" dir="ltr">Mission Failed</div>
       <p id="outcomeText" class="outcome-text" aria-live="polite"></p>
       <div id="outcomeThumb" class="outcome-thumb" hidden></div>
       <button type="button" id="outcomeAction" class="btn btn-danger btn-xxl" data-sfx="tap">
@@ -228,7 +245,7 @@
     <p>סובב את הטלפון לעמידה</p>
   </div>
 
-  <script src="roster.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="roster.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

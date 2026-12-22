@@ -6,7 +6,7 @@ window.CAPSULE_CONFIG = {
   BG_LANDSCAPE: 'assets/bg/vice-bg-landscape.svg',
   SILHOUETTE: 'assets/brand/silhouette.svg',
 
-  HUD_LABEL: 'VICE CAPSULE · 24.12.26',
+  HUD_LABEL: 'Vice Capsule · 24.12.26',
 
   // 22MB וידאו ≈ 29.3MB אחרי Base64, מתחת לתקרת השרת (30MB)
   MAX_VIDEO_MB: 22,
