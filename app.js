@@ -49,10 +49,10 @@
     DRAFT_FAIL: 'הקובץ לא נשמר בטלפון. רענון עלול לאבד אותו. לחצו שוב כדי לשלוח מהזיכרון.',
     DRAFT_WARN: 'במצב הזה רענון עלול לאבד את הקובץ.',
     REATTACH: 'הקובץ לא נשמר. צרפו אותו שוב, האנשים והמסר נשארו.',
-    TOO_MANY: 'אפשר לצרף עד 6 קבצים.',
-    TOO_MANY_VIDEOS: 'אפשר לצרף עד 2 סרטונים.',
-    BATCH_BIG: 'הקבצים יחד גדולים מדי. הסירו סרטון או כמה תמונות.',
-    BATCH_WAIT: 'הכספת עוד לא מוכנה לכמה קבצים. השאירו קובץ אחד או נסו שוב בעוד רגע.',
+    TOO_MANY: 'אפשר לצרף עד 30 קבצים.',
+    TOO_MANY_VIDEOS: 'אפשר לצרף עד 4 סרטונים.',
+    BATCH_BIG: 'הקפסולה יכולה לקבל עד 100MB.',
+    BATCH_WAIT: 'הכספת עוד לא מוכנה לכמה קבצים. נסו שוב בעוד רגע.',
     SKIPPED: 'חלק מהקבצים לא נוספו.',
     DUP_FILE: 'הקובץ הזה כבר מצורף.',
     DISCARD: 'השליחה לא הסתיימה. להתחיל מחדש? קבצים שכבר נשמרו יישארו בכספת.',
@@ -60,7 +60,7 @@
     CAM_NONE: 'המצלמה לא זמינה כאן. בחרו מהגלריה, או פתחו ב-Safari או Chrome.',
     CAM_RECORD: 'ההקלטה נכשלה. נסו שוב או בחרו סרטון מהגלריה.',
     PARTIAL: 'נשמרו חלק מהקבצים. נסו שוב כדי להשלים.',
-    REPLACE_VIDEO: 'אפשר להחליף את הסרטון השלישי רק בתמונה, או לבטל את השליחה.'
+    REPLACE_VIDEO: 'אפשר להחליף את הסרטון החמישי רק בתמונה, או לבטל את השליחה.'
   };
 
   const els = {
@@ -88,7 +88,6 @@
     nameDropdown: $('nameDropdown'),
     mediaTiles: $('mediaTiles'),
     photoInput: $('photoInput'),
-    selfieInput: $('selfieInput'),
     videoInput: $('videoInput'),
     galleryInput: $('galleryInput'),
     preview: $('preview'),
@@ -1179,9 +1178,9 @@
   function batchBytes() { return mediaList.reduce((n, m) => n + ((m.file && m.file.size) || 0), 0); }
   function newLocalId() { localSeq += 1; return 'loc' + Date.now() + '-' + localSeq; }
   function payloadLocked() { return batchFrozen || savedParts.length > 0; }
-  function maxFiles() { return CFG.MAX_FILES || 6; }
-  function maxVideos() { return CFG.MAX_VIDEOS || 2; }
-  function maxBatchBytes() { return CFG.MAX_BATCH_BYTES || (48 * 1024 * 1024); }
+  function maxFiles() { return CFG.MAX_FILES || 30; }
+  function maxVideos() { return CFG.MAX_VIDEOS || 4; }
+  function maxBatchBytes() { return CFG.MAX_BATCH_BYTES || (100 * 1024 * 1024); }
 
   function draftParts() {
     return (messageTextSafe() ? 'n' : '') + (hasMedia() ? 'm' : '');
@@ -2052,7 +2051,7 @@
     if (els.discardBatchBtn) els.discardBatchBtn.hidden = !payloadLocked();
     const freeze = payloadLocked() || sending;
     const lockTiles = freeze && replaceIndex < 0;
-    [els.photoInput, els.selfieInput, els.videoInput, els.galleryInput].forEach((input) => {
+    [els.photoInput, els.videoInput, els.galleryInput].forEach((input) => {
       if (input) input.disabled = lockTiles;
     });
     if (els.mediaTiles) els.mediaTiles.querySelectorAll('.tile').forEach((t) => t.classList.toggle('is-disabled', lockTiles));
@@ -2119,7 +2118,7 @@
     if (!els.enlargeLayer.hidden) await Overlay.hide(els.enlargeLayer);
   }
 
-  function appendMedia(m) {
+  async function appendMedia(m) {
     m.id = m.id || newLocalId();
     m.url = URL.createObjectURL(m.file);
     m.status = 'ready';
@@ -2136,7 +2135,7 @@
     renderPreview(true);
     feedback('shutter');
     payloadChanged();
-    flushDraft();
+    await flushDraft();
     refresh();
   }
 
@@ -2244,7 +2243,7 @@
         const named = withRealName(file, type, kind);
         const replacingBytes = replaceIndex >= 0 && mediaList[replaceIndex] && mediaList[replaceIndex].file ? mediaList[replaceIndex].file.size : 0;
         if (batchBytes() - replacingBytes + named.size > maxBatchBytes()) { rejectMedia(MSG.BATCH_BIG); return false; }
-        appendMedia({ file: named, kind, type, name: named.name || 'video', origSize: file.size, lastModified: file.lastModified || 0 });
+        await appendMedia({ file: named, kind, type, name: named.name || 'video', origSize: file.size, lastModified: file.lastModified || 0 });
         return true;
       }
 
@@ -2264,7 +2263,7 @@
       if (m.file.size > maxBytes()) { rejectMedia(`הקובץ גדול מדי (${fmtMB(m.file.size)}). נסה תמונה אחרת.`); return false; }
       const replacingBytes = replaceIndex >= 0 && mediaList[replaceIndex] && mediaList[replaceIndex].file ? mediaList[replaceIndex].file.size : 0;
       if (batchBytes() - replacingBytes + m.file.size > maxBatchBytes()) { rejectMedia(MSG.BATCH_BIG); return false; }
-      appendMedia(m);
+      await appendMedia(m);
       return true;
     } finally {
       if (seq === mediaSeq) { preparing = false; refresh(); }
@@ -2290,7 +2289,7 @@
     }).catch(() => {});
   }
 
-  [els.photoInput, els.selfieInput, els.videoInput].forEach((input) => {
+  [els.photoInput, els.videoInput].forEach((input) => {
     if (!input) return;
     input.addEventListener('change', () => {
       const copy = input.files ? Array.from(input.files) : [];
@@ -2887,7 +2886,7 @@
   /* ================= Form lock + wake lock + unload guard ================= */
   function lockForm(on) {
     els.capsuleForm.setAttribute('aria-busy', on ? 'true' : 'false');
-    [els.nameInput, els.messageInput, els.photoInput, els.selfieInput, els.videoInput, els.galleryInput,
+    [els.nameInput, els.messageInput, els.photoInput, els.videoInput, els.galleryInput,
       els.discardBatchBtn,
       els.diceBtn, els.undoBtn, els.stepBack, els.stepNext].forEach((el) => {
       if (el) el.disabled = on;
@@ -3302,6 +3301,9 @@
   }
 
   async function resumeSend(a) {
+    await probeBatch();
+    a.useBatch = batchReady;
+    if ((a.mediaList || []).length > 1 && !batchReady) return { type: 'failed', reason: 'BATCH' };
     Progress.verifying();
     let st = await readStatus(a);
     if (st && st.code === 'SLOW_DOWN') {
@@ -3467,6 +3469,7 @@
       const result = await postUpload(a);
       if (result.type === 'passed') return result;
       if (result.type === 'part' || result.type === 'resume') {
+        encodedBody = null;
         have = result.have || savedParts.join(',');
         continue;
       }
@@ -3484,11 +3487,7 @@
     if (!name) { blocked('name'); return; }
     if (!hasMedia() && !message) { blocked('content'); return; }
     if (!pass) { setScreen('gate'); return; }
-    await probeBatch();
-    if (mediaList.length > 1 && !batchReady) {
-      hint(MSG.BATCH_WAIT);
-      return;
-    }
+    if (mediaList.length > maxFiles()) { hint(MSG.TOO_MANY); return; }
     if (batchBytes() > maxBatchBytes()) { hint(MSG.BATCH_BIG); return; }
     if (videoCount() > maxVideos()) { hint(MSG.TOO_MANY_VIDEOS); return; }
 
@@ -3503,23 +3502,22 @@
     const attempt = buildAttempt();
     lastAttempt = attempt;
 
-    if (!sendAnyway) {
-      try {
-        if (!Draft.ok) throw new Error('idb');
-        await Draft.save(draftRecord({ inFlight: true, uploadId: uploadId }));
-      } catch {
-        sending = false;
-        sendAnyway = true;
-        store.del(STORE_KEYS.INFLIGHT);
-        renderSubmit();
-        hint(MSG.DRAFT_FAIL);
-        return;
+    runSend(async () => {
+      if (!sendAnyway) {
+        try {
+          if (!Draft.ok) throw new Error('idb');
+          await Draft.save(draftRecord({ inFlight: true, uploadId: uploadId }));
+        } catch {
+          return { type: 'draftfail' };
+        }
+      } else {
+        flushDraft({ inFlight: true, uploadId: uploadId });
       }
-    } else {
-      flushDraft({ inFlight: true, uploadId: uploadId });
-    }
-
-    runSend(() => (attempt.useBatch ? sendBatch(attempt) : postUpload(attempt)), attempt, { owned: true });
+      await probeBatch();
+      attempt.useBatch = batchReady;
+      if ((attempt.mediaList || []).length > 1 && !batchReady) return { type: 'failed', reason: 'BATCH' };
+      return attempt.useBatch ? sendBatch(attempt) : postUpload(attempt);
+    }, attempt, { owned: true });
   }
 
   function checkAgain() {
@@ -3559,6 +3557,17 @@
   async function handleOutcome(o, a) {
     if (o.type === 'passed') { await onPassed(a); return; }
     if (o.type === 'saving') { await showOutcome('saving', MSG.SAVING, a); return; }
+    if (o.type === 'draftfail') {
+      sendAnyway = true;
+      store.del(STORE_KEYS.INFLIGHT);
+      await closeOverlays(() => goStep('review', { instant: true }));
+      hint(MSG.DRAFT_FAIL);
+      return;
+    }
+    if (o.type === 'failed' && o.reason === 'BATCH') {
+      await showOutcome('failed', MSG.BATCH_WAIT, a);
+      return;
+    }
     if (o.type === 'reattach') {
       const idx = typeof o.missing === 'number' ? o.missing : mediaList.findIndex((m) => !(m && m.file));
       const name = idx >= 0 && mediaList[idx] ? mediaList[idx].name : 'הקובץ';

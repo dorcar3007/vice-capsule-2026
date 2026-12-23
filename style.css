@@ -625,7 +625,7 @@ body.screen-app .shell.who-no-bar {
 /* ===== Media tiles ===== */
 .tiles {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .tile {
@@ -650,7 +650,7 @@ body.screen-app .shell.who-no-bar {
 }
 
 .tiles.is-compact {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 .tiles.is-compact .tile {
