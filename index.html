@@ -5,7 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'" />
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#0f1016" />
   <title>Vice Capsule 2026–2041</title>
   <meta name="description" content="קפסולת הזמן של המחלקה. נפתחת בדצמבר 2041." />
 
@@ -24,7 +24,7 @@
   <link rel="preload" href="assets/fonts/secular-one-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/heebo-hebrew-500-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/heebo-hebrew-800-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=16" />
 </head>
 <body class="screen-gate">
   <!-- ======= אייקונים (stroke SVG) ======= -->
@@ -49,20 +49,19 @@
     <img id="sceneBg" class="scene-bg" alt="" decoding="async" />
     <div class="scene-grade"></div>
     <div id="stage" class="stage">
-      <div class="actor"><img alt="" decoding="async" /></div>
-      <div class="actor"><img alt="" decoding="async" /></div>
-      <div class="actor"><img alt="" decoding="async" /></div>
-      <div class="actor"><img alt="" decoding="async" /></div>
+      <div class="actor"><img alt="" decoding="async" width="750" height="1000" /></div>
+      <div class="actor"><img alt="" decoding="async" width="750" height="1000" /></div>
+      <div id="gateArt" class="gate-art" hidden>
+        <img id="gateHeroA" class="gate-hero" alt="" width="750" height="1000" />
+        <img id="gateHeroB" class="gate-hero" alt="" width="750" height="1000" />
+      </div>
     </div>
-    <div class="actor-tag" id="tag0"><span class="tag-kicker" dir="ltr">Platoon</span><span class="tag-name"></span></div>
-    <div class="actor-tag" id="tag1"><span class="tag-kicker" dir="ltr">Platoon</span><span class="tag-name"></span></div>
+    <div class="scene-scrim"></div>
     <div class="scene-haze"></div>
     <div id="sceneFlash" class="scene-flash"></div>
     <div class="scene-grain"></div>
     <div class="scene-vignette"></div>
   </div>
-  <div class="letterbox letterbox-top" aria-hidden="true"></div>
-  <div class="letterbox letterbox-bottom" aria-hidden="true"></div>
 
   <!-- ======= HUD ======= -->
   <header class="hud">
@@ -86,7 +85,7 @@
       <form id="gateForm" class="gate-form" novalidate autocomplete="off">
         <label for="gateInput" class="label">קוד הערב מהשלט</label>
         <input id="gateInput" class="field field-code" type="text" dir="ltr" maxlength="40"
-               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+               autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" />
         <p id="gateMsg" class="msg" role="status" aria-live="polite" hidden></p>
         <button type="submit" id="gateBtn" class="btn btn-primary btn-xl" data-sfx="tap">
           <svg class="icon"><use href="#i-lock" /></svg>
@@ -98,14 +97,14 @@
     <!-- ======= מסך ראשי: ארבעה שלבים ======= -->
     <section id="appScreen" class="panel app" aria-labelledby="appTitle" hidden>
       <header class="mission-head">
-        <span class="kicker">משימה · 2041</span>
-        <h1 id="appTitle" class="title-he">משאירים ראיות</h1>
+        <h1 id="appTitle" class="sr-only">משאירים ראיות</h1>
+        <div class="mission-row">
+          <span class="kicker">משימה · <span dir="ltr">2041</span></span>
+          <span id="stepCount">שלב 1 מתוך 4</span>
+        </div>
       </header>
 
       <div id="stepper" class="stepper">
-        <div class="stepper-meta">
-          <span id="stepCount">שלב 1 מתוך 4</span>
-        </div>
         <div id="stepSegs" class="stepper-segs"></div>
         <p id="senderLine" class="sender-line" hidden></p>
       </div>
@@ -115,12 +114,12 @@
       <form id="capsuleForm" novalidate autocomplete="off">
         <div class="steps">
           <section id="objWho" class="step" data-step="who">
-            <h2 class="step-title" tabindex="-1">מי אתה?</h2>
-            <p class="step-sub">בחר את השם שלך</p>
-            <div id="rosterChips" class="chips" role="group" aria-label="בחר את השם שלך"></div>
-            <div class="name-row">
+            <h2 class="step-title" tabindex="-1">מי מופיע?</h2>
+            <p class="step-sub">בחרו מי מופיע בשליחה</p>
+            <div id="rosterChips" class="chips" role="group" aria-label="בחרו מי מופיע בשליחה"></div>
+            <div class="name-row" id="nameRow">
               <label for="nameInput" class="sr-only">חיפוש שם או שם אחר</label>
-              <input id="nameInput" class="field" type="text" maxlength="40" placeholder="חיפוש שם..."
+              <input id="nameInput" class="field" type="text" maxlength="40" placeholder="חיפוש או שם אחר…"
                      autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" />
               <div id="nameDropdown" class="dropdown" hidden></div>
             </div>
@@ -131,15 +130,39 @@
 
           <section id="objMedia" class="step" data-step="media" hidden inert>
             <h2 class="step-title" tabindex="-1">תמונה או סרטון</h2>
-            <p class="step-sub">צלם עכשיו או בחר מהגלריה</p>
+            <p class="step-sub">סלפי או מצלמה אחורית, או בחרו מהגלריה</p>
+            <div id="preview" class="preview" hidden>
+              <div class="attach-card">
+                <div class="attach-thumb">
+                  <div id="previewMedia" class="preview-media"></div>
+                  <button type="button" id="previewPlay" class="preview-play" hidden aria-label="נגן">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>
+                  </button>
+                  <span id="previewDur" class="preview-dur" dir="ltr" hidden></span>
+                </div>
+                <div class="attach-copy">
+                  <p id="previewKind" class="attach-title">תמונה מצורפת</p>
+                  <p id="previewText" class="preview-text"></p>
+                </div>
+                <button type="button" id="removeMediaBtn" class="attach-remove" data-sfx="tap" aria-label="הסר">
+                  <svg class="icon"><use href="#i-x" /></svg>
+                </button>
+              </div>
+            </div>
+            <div id="undoBar" class="undo" hidden>
+              <span>המדיה הוסרה</span>
+              <button type="button" id="undoBtn" class="btn btn-ghost" data-sfx="select">בטל</button>
+              <span class="undo-timer"></span>
+            </div>
+
             <div id="mediaTiles" class="tiles">
               <label class="tile" data-sfx="tap">
-                <input id="photoInput" class="file-input" type="file" accept="image/*" capture="environment" />
+                <input id="photoInput" class="file-input" type="file" accept="image/*" />
                 <svg class="icon icon-lg"><use href="#i-camera" /></svg>
                 <span class="tile-label">צלם</span>
               </label>
               <label class="tile" data-sfx="tap">
-                <input id="videoInput" class="file-input" type="file" accept="video/*" capture="environment" />
+                <input id="videoInput" class="file-input" type="file" accept="video/*" />
                 <svg class="icon icon-lg"><use href="#i-video" /></svg>
                 <span class="tile-label">סרטון</span>
               </label>
@@ -148,21 +171,6 @@
                 <svg class="icon icon-lg"><use href="#i-gallery" /></svg>
                 <span class="tile-label">גלריה</span>
               </label>
-            </div>
-
-            <div id="preview" class="preview" hidden>
-              <div id="previewMedia" class="preview-media"></div>
-              <div class="preview-side">
-                <span id="previewText" class="preview-text"></span>
-                <button type="button" id="removeMediaBtn" class="btn btn-ghost" data-sfx="tap">
-                  <svg class="icon"><use href="#i-x" /></svg><span>הסר</span>
-                </button>
-              </div>
-            </div>
-            <div id="undoBar" class="undo" hidden>
-              <span>המדיה הוסרה</span>
-              <button type="button" id="undoBtn" class="btn btn-ghost" data-sfx="select">בטל</button>
-              <span class="undo-timer"></span>
             </div>
           </section>
 
@@ -208,20 +216,41 @@
   <!-- ======= BUSTED ======= -->
   <div id="bustedFlash" class="busted" aria-hidden="true" hidden><span dir="ltr">Busted</span></div>
 
+  <!-- ======= LOADING ======= -->
+  <div id="loadingScreen" class="overlay loading" role="status" aria-live="polite" hidden>
+    <div class="loading-stack">
+      <div id="loadingArt" class="loading-art art-mask">
+        <img id="loadingHeroA" class="loading-hero" alt="" width="750" height="1000" />
+        <img id="loadingHeroB" class="loading-hero" alt="" width="750" height="1000" />
+      </div>
+      <div id="loadingMark" class="loading-mark wordmark" dir="ltr" hidden>
+        <span class="wordmark-top">Vice</span>
+        <span class="wordmark-bottom">Capsule</span>
+      </div>
+      <div class="loading-track"><span id="loadingFill" class="loading-fill"></span></div>
+      <p id="loadingPct" class="loading-pct" dir="ltr">0%</p>
+      <p id="loadingTipText" class="loading-tip"></p>
+    </div>
+  </div>
+
   <!-- ======= MISSION PASSED ======= -->
   <div id="passedScreen" class="overlay passed" role="dialog" aria-modal="true" aria-labelledby="passedTitle" hidden>
-    <img id="passedHero" class="passed-hero" alt="" hidden />
-    <div class="passed-content">
-      <div id="passedTitle" class="passed-title" dir="ltr">Mission Passed</div>
-      <div class="passed-respect" dir="ltr">Respect +</div>
-      <p id="passedSummary" class="passed-summary" aria-live="polite"></p>
-      <div class="overlay-actions">
-        <button type="button" id="anotherBtn" class="btn btn-primary btn-xl" data-sfx="tap">
-          <svg class="icon"><use href="#i-camera" /></svg><span>עוד אחד</span>
-        </button>
-        <button type="button" id="passPhoneBtn" class="btn btn-secondary btn-xl" data-sfx="tap">
-          <svg class="icon"><use href="#i-user-plus" /></svg><span>העבר את הטלפון</span>
-        </button>
+    <div class="passed-stack">
+      <div id="passedHeroBox" class="passed-hero-box" hidden>
+        <img id="passedHero" class="passed-hero art-mask" alt="" width="750" height="1000" />
+      </div>
+      <div id="passedStars" class="passed-stars" hidden aria-hidden="true"></div>
+      <div class="passed-content">
+        <div id="passedTitle" class="passed-title" dir="ltr">Mission Passed</div>
+        <p id="passedSummary" class="passed-summary" aria-live="polite"></p>
+        <div class="overlay-actions">
+          <button type="button" id="anotherBtn" class="btn btn-primary btn-xl" data-sfx="tap">
+            <svg class="icon"><use href="#i-camera" /></svg><span>עוד אחד</span>
+          </button>
+          <button type="button" id="passPhoneBtn" class="btn btn-neutral btn-xl" data-sfx="tap">
+            <svg class="icon"><use href="#i-user-plus" /></svg><span>העבר את הטלפון</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -245,7 +274,7 @@
     <p>סובב את הטלפון לעמידה</p>
   </div>
 
-  <script src="roster.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="roster.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

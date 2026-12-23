@@ -10,6 +10,7 @@
   const STORE_KEYS = {
     PASS: 'vice_capsule_pass_2026',
     NAME: 'vice_capsule_name_2026',
+    IDS: 'vice_capsule_ids_2026',
     MUTED: 'vice_capsule_muted_2026',
     COUNT: 'vice_capsule_count_2026'
   };
@@ -41,9 +42,13 @@
     NO_NET_SEND: 'החיבור נפל. הקובץ וההודעה עדיין שמורים פה.',
     SAVING: 'השרת עדיין שומר את הקובץ. חכה רגע ובדוק שוב.',
     CODE_SHORT: 'הקלד את הקוד שעל השלט.',
-    NEED_NAME: 'קודם בחר את השם שלך.',
+    NEED_NAME: 'קודם בחרו מי מופיע בשליחה.',
     NEED_CONTENT: 'צרף תמונה או סרטון, או כתוב משהו.',
-    NEED_PREPARING: 'רגע, מכין את התמונה.'
+    NEED_PREPARING: 'רגע, מכין את התמונה.',
+    MAX_TAGS: 'אפשר לבחור עד 8 אנשים בשליחה אחת.',
+    DRAFT_FAIL: 'הקובץ לא נשמר בטלפון. רענון עלול לאבד אותו. לחצו שוב כדי לשלוח מהזיכרון.',
+    DRAFT_WARN: 'במצב הזה רענון עלול לאבד את הקובץ.',
+    REATTACH: 'הקובץ לא נשמר. צרפו אותו שוב, האנשים והמסר נשארו.'
   };
 
   const els = {
@@ -66,6 +71,7 @@
     objMedia: $('objMedia'),
     objSay: $('objSay'),
     rosterChips: $('rosterChips'),
+    nameRow: $('nameRow'),
     nameInput: $('nameInput'),
     nameDropdown: $('nameDropdown'),
     mediaTiles: $('mediaTiles'),
@@ -75,6 +81,9 @@
     preview: $('preview'),
     previewMedia: $('previewMedia'),
     previewText: $('previewText'),
+    previewKind: $('previewKind'),
+    previewPlay: $('previewPlay'),
+    previewDur: $('previewDur'),
     removeMediaBtn: $('removeMediaBtn'),
     undoBar: $('undoBar'),
     undoBtn: $('undoBtn'),
@@ -95,8 +104,22 @@
     stepHint: $('stepHint'),
     inlineNext: Array.from(document.querySelectorAll('.inline-next')),
 
+    loadingScreen: $('loadingScreen'),
+    loadingArt: $('loadingArt'),
+    gateArt: $('gateArt'),
+    gateHeroA: $('gateHeroA'),
+    gateHeroB: $('gateHeroB'),
+    loadingHeroA: $('loadingHeroA'),
+    loadingHeroB: $('loadingHeroB'),
+    loadingMark: $('loadingMark'),
+    loadingFill: $('loadingFill'),
+    loadingPct: $('loadingPct'),
+    loadingTipText: $('loadingTipText'),
+
     passedScreen: $('passedScreen'),
+    passedHeroBox: $('passedHeroBox'),
     passedHero: $('passedHero'),
+    passedStars: $('passedStars'),
     passedSummary: $('passedSummary'),
     anotherBtn: $('anotherBtn'),
     passPhoneBtn: $('passPhoneBtn'),
@@ -325,7 +348,259 @@
   });
   renderMute();
 
-  /* ================= Stage: one rAF loop, transform + opacity only ================= */
+  /* ================= Art settings + GTA-style crossfade ================= */
+  function artConfig(raw, defaults) {
+    const out = {};
+    Object.keys(defaults).forEach((key) => {
+      const [def, lo, hi] = defaults[key];
+      if (typeof def === 'boolean') {
+        out[key] = raw && typeof raw[key] === 'boolean' ? raw[key] : def;
+        return;
+      }
+      const v = raw && Number(raw[key]);
+      out[key] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def;
+    });
+    return out;
+  }
+
+  const GATE_ART = artConfig(CFG.GATE_ART, {
+    SIZE: [1, 0.3, 3],
+    LIFT_PX: [0, -400, 400],
+    HEADROOM_PCT: [10, 0, 40],
+    PANEL_OVERLAP_PCT: [18, 0, 60],
+    MIN_SCALE: [0.6, 0.2, 3],
+    MAX_SCALE: [1.05, 0.2, 3],
+    FADE_MS: [800, 100, 3000],
+    HOLD_MS: [4200, 500, 20000],
+    DRIFT_X_PCT: [3, 0, 10],
+    DRIFT_Y_PCT: [1.5, 0, 10],
+    ZOOM: [0.045, 0, 0.1],
+    DRIFT_IN_REDUCED_MOTION: [true]
+  });
+
+  const LOADING_ART = artConfig(CFG.LOADING_ART, {
+    FADE_MS: [800, 100, 3000],
+    HOLD_MS: [4200, 500, 20000],
+    DRIFT_X_PCT: [3, 0, 10],
+    DRIFT_Y_PCT: [1.5, 0, 10],
+    ZOOM: [0.045, 0, 0.1],
+    DRIFT_IN_REDUCED_MOTION: [true]
+  });
+
+  // Fades are not motion: they run at full length under reduced motion; only the drift can be switched off.
+  const artDrifts = (cfg) => !reduceMotion.matches || cfg.DRIFT_IN_REDUCED_MOTION;
+  const XFADE_DIP = 0.05;
+  const easeInOut = (k) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, k)));
+
+  // Opacity of the outgoing layer while the incoming one (stacked on top) is at easeInOut(k).
+  // Where the two overlap, coverage stays at 1 - XFADE_DIP·sin(πk) ≥ 95%, so the frame never empties.
+  function fadeOutOf(k) {
+    if (k <= 0) return 1;
+    if (k >= 1) return 0;
+    const rest = 1 - easeInOut(k);
+    const v = 1 - (XFADE_DIP * Math.sin(Math.PI * k)) / rest;
+    return v < 0 ? 0 : v;
+  }
+
+  /* ================= ArtLoop: two <img> crossfading + drifting inside a fixed box (Web Animations) ================= */
+  // The drift keyframes run 30% past the planned life, so a late swap (busy main thread) never freezes the art.
+  const ART_OVERRUN = 1.3;
+  const ART_BASE_SCALE = 1.02;
+  const XFADE_STEPS = 20;
+  const sampleFade = (fn) => Array.from({ length: XFADE_STEPS + 1 }, (_, i) => ({
+    offset: i / XFADE_STEPS,
+    opacity: Number(fn(i / XFADE_STEPS).toFixed(4))
+  }));
+  const ART_IN_FRAMES = sampleFade(easeInOut);
+  const ART_OUT_FRAMES = sampleFade(fadeOutOf);
+
+  // Translate and scale both grow linearly from scale ≥ 1 at offset 0, so covering the box at
+  // the overrun end (scale ≥ 1 + 2·offset) covers it at every moment in between.
+  function artBaseScale(cfg) {
+    const reach = Math.max(cfg.DRIFT_X_PCT / 100, cfg.DRIFT_Y_PCT / 100);
+    return Math.max(ART_BASE_SCALE, 1 + 2 * reach * ART_OVERRUN - cfg.ZOOM * ART_OVERRUN);
+  }
+
+  // opt: { a, b, config, order(current) → members, refill?, waitMs?, onFirst?, instantFirst?, place? }
+  // refill: re-shuffle order() whenever the list runs out (and never repeat the art on screen);
+  // waitMs: retry while order() is still empty; onFirst: called when the first art starts to fade in;
+  // instantFirst() → true at prepare(): the first art appears at full opacity (it starts under an opaque overlay);
+  // place(img) → { s, y }: per-art start scale and vertical offset (fraction of the box), raised as
+  // needed so the art still covers the box for the whole drift.
+  function ArtLoop(opt) {
+    const { a, b } = opt;
+    const cfg = opt.config;
+    // Our own handles: a finished forward-filled animation inside a hidden box can drop out of
+    // getAnimations() while its end value still applies, so reset cancels by reference.
+    const anims = new WeakMap();
+    let token = 0;
+    let timer = null;
+    let list = [];
+    let index = 0;
+    let front = null;
+    let shown = null;
+    let firstPending = false;
+    let instant = false;
+    let side = Math.random() < 0.5 ? 1 : -1;
+
+    function animate(img, frames, opts) {
+      const anim = img.animate(frames, opts);
+      const held = anims.get(img) || [];
+      held.push(anim);
+      anims.set(img, held);
+    }
+
+    function reset(img) {
+      if (!img) return;
+      (anims.get(img) || []).forEach((anim) => anim.cancel());
+      anims.delete(img);
+      if (typeof img.getAnimations === 'function') img.getAnimations().forEach((anim) => anim.cancel());
+      img.style.opacity = '';
+      img.style.zIndex = '';
+    }
+
+    // The end opacity lives inline and the fade has no fill, so fades never replace each other.
+    function fade(img, frames, ms) {
+      img.style.opacity = String(frames[frames.length - 1].opacity);
+      if (typeof img.animate === 'function') animate(img, frames, { duration: ms, easing: 'linear' });
+    }
+
+    // Linear drift from the first frame of the fade-in, starting centred and moving one way.
+    const pos = (x, y, s) => `translate3d(${(x * 100).toFixed(3)}%, ${(y * 100).toFixed(3)}%, 0) scale(${s.toFixed(4)})`;
+
+    function drift(img) {
+      if (typeof img.animate !== 'function') return;
+      const p = opt.place ? opt.place(img) : null;
+      if (!artDrifts(cfg)) {
+        if (p) animate(img, [{ transform: pos(0, p.y, p.s) }, { transform: pos(0, p.y, p.s) }], { duration: 1, fill: 'forwards' });
+        return;
+      }
+      side = -side;
+      const life = cfg.FADE_MS * 2 + cfg.HOLD_MS;
+      const dx = cfg.DRIFT_X_PCT / 100;
+      const dy = cfg.DRIFT_Y_PCT / 100;
+      const grow = cfg.ZOOM * ART_OVERRUN;
+      let s0 = artBaseScale(cfg);
+      let y0 = 0;
+      if (p) {
+        y0 = p.y;
+        const reach = Math.max(dx * ART_OVERRUN, Math.abs(y0 + dy * ART_OVERRUN));
+        s0 = Math.max(p.s, 1 + 2 * Math.abs(y0), 1 + 2 * reach - grow);
+      }
+      animate(img, [
+        { transform: pos(0, y0, s0) },
+        { transform: pos(side * dx * ART_OVERRUN, y0 + dy * ART_OVERRUN, s0 + grow) }
+      ], { duration: life * ART_OVERRUN, easing: 'linear', fill: 'forwards' });
+    }
+
+    async function show(member, tok) {
+      const incoming = front === a ? b : a;
+      const outgoing = front;
+      reset(incoming);
+      incoming.src = member.photo;
+      try {
+        if (typeof incoming.decode === 'function') await incoming.decode();
+      } catch {
+        return false;
+      }
+      if (tok !== token) return false;
+      const ms = cfg.FADE_MS;
+      incoming.style.zIndex = '2';
+      drift(incoming);
+      if (firstPending && instant) incoming.style.opacity = '1';
+      else fade(incoming, ART_IN_FRAMES, ms);
+      if (outgoing && outgoing !== incoming) {
+        outgoing.style.zIndex = '1';
+        fade(outgoing, ART_OUT_FRAMES, ms);
+      }
+      front = incoming;
+      shown = member;
+      if (firstPending) {
+        firstPending = false;
+        if (opt.onFirst) opt.onFirst(member);
+      }
+      return true;
+    }
+
+    function schedule(tok) {
+      clearTimeout(timer);
+      if (list.length < 2 && !opt.refill) return;
+      timer = setTimeout(async () => {
+        if (tok !== token) return;
+        if (opt.refill && index + 1 >= list.length) {
+          list = opt.order(shown);
+          index = -1;
+        }
+        for (let tries = 0; tries < list.length; tries++) {
+          index = (index + 1) % list.length;
+          if (opt.refill && list[index] === shown) continue;
+          const ok = await show(list[index], tok);
+          if (tok !== token) return;
+          if (ok) break;
+        }
+        schedule(tok);
+      }, cfg.FADE_MS + cfg.HOLD_MS);
+    }
+
+    async function run(tok) {
+      for (let k = 0; k < list.length; k++) {
+        index = k;
+        const ok = await show(list[k], tok);
+        if (tok !== token) return;
+        if (ok) break;
+      }
+      schedule(tok);
+    }
+
+    function stop() {
+      token += 1;
+      clearTimeout(timer);
+      timer = null;
+    }
+
+    function clear() {
+      front = null;
+      shown = null;
+      reset(a);
+      reset(b);
+      a.removeAttribute('src');
+      b.removeAttribute('src');
+    }
+
+    // New order, both images cleared; returns how many members can be shown.
+    function prepare() {
+      stop();
+      list = opt.order(null);
+      index = 0;
+      clear();
+      firstPending = true;
+      instant = !!(opt.instantFirst && opt.instantFirst());
+      return list.length;
+    }
+
+    function play() {
+      const tok = token;
+      if (list.length) { run(tok); return; }
+      if (!opt.waitMs) return;
+      timer = setTimeout(() => {
+        if (tok !== token) return;
+        prepare();
+        play();
+      }, opt.waitMs);
+    }
+
+    return {
+      prepare,
+      play,
+      stop,
+      clear,
+      member: () => shown,
+      baseScale: () => (artDrifts(cfg) ? artBaseScale(cfg) : 1)
+    };
+  }
+
+  /* ================= Stage: one rAF loop, transform + opacity only (app backdrop + name-tap solo) ================= */
+
   const Stage = (() => {
     const FADE = 1200;
     const HOLD = 5000;
@@ -334,31 +609,35 @@
     const PERIOD = LIFE - OVERLAP;
     const STAGE_IN = 380;
     const FORCE_OUT = 320;
+    const STAGE_PAN = 0.04;
+    const STAGE_ZOOM = 0.03;
+    const ambFade = () => GATE_ART.FADE_MS;
+    const ambPeriod = () => ambFade() + GATE_ART.HOLD_MS;
 
-    const desktopMQ = window.matchMedia('(min-width: 900px)');
     const bgEl = $('sceneBg');
     const actorEls = Array.from(document.querySelectorAll('#stage .actor'));
-    const tagEls = [$('tag0'), $('tag1')];
 
     const slots = actorEls.map((el) => ({
       el,
       img: el.querySelector('img'),
       active: false,
       start: 0,
-      side: 'left',
       dir: 1,
       member: null,
       mode: 'normal',
       outAt: null,
       outFrom: 1,
       opacity: 0,
-      token: 0
+      token: 0,
+      panPx: 0,
+      dropPx: 0,
+      zoom: 0,
+      fadeMs: 0,
+      life: 1,
+      replacedAt: null
     }));
 
-    const lanes = [
-      { slots: [slots[0], slots[1]], next: 0, due: 500, side: 'right', lastSide: 'left', lastDir: 1, tagSlot: null, tagOp: -1 },
-      { slots: [slots[2], slots[3]], next: 0, due: 500 + PERIOD / 2, side: 'left', lastSide: 'right', lastDir: -1, tagSlot: null, tagOp: -1 }
-    ];
+    const lane = { slots: [slots[0], slots[1]], next: 0, lastDir: Math.random() < 0.5 ? 1 : -1 };
 
     const ready = [];
     let deck = [];
@@ -369,11 +648,19 @@
     let raf = 0;
     let running = false;
     let spawnSeq = 0;
+    let nextDue = 500;
+    let paused = false;
+    // Gate on screen: the gate's own ArtLoop draws, Stage spawns nothing and its loop stops once empty.
+    let idle = false;
+    let inited = false;
+    let avoidId = null;
+    let arriveCb = null;
 
     const easeOut = (k) => 1 - Math.pow(1 - k, 3);
     const easeIn = (k) => k * k;
     const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-    const laneCount = () => (desktopMQ.matches ? 2 : 1);
+    const laneCount = () => 1;
+    const anyActive = () => slots.some((s) => s.active);
 
     function shuffle(arr) {
       const a = arr.slice();
@@ -384,22 +671,77 @@
       return a;
     }
 
+    function loadMember(m) {
+      if (!m || !m.photo) return;
+      const im = new Image();
+      im.decoding = 'async';
+      im.src = m.photo;
+      const p = typeof im.decode === 'function'
+        ? im.decode()
+        : new Promise((res, rej) => { im.onload = res; im.onerror = rej; });
+      p.then(() => { if (!ready.includes(m)) ready.push(m); }).catch(() => {});
+    }
+
     function preload() {
-      ROSTER.forEach((m) => {
-        if (!m || !m.photo) return;
-        const im = new Image();
-        im.decoding = 'async';
-        im.src = m.photo;
-        const p = typeof im.decode === 'function'
-          ? im.decode()
-          : new Promise((res, rej) => { im.onload = res; im.onerror = rej; });
-        p.then(() => { if (!ready.includes(m)) ready.push(m); }).catch(() => {});
+      const withPhoto = shuffle(ROSTER.filter((m) => m && m.photo));
+      withPhoto.slice(0, 4).forEach(loadMember);
+      const rest = withPhoto.slice(4);
+      const later = () => rest.forEach(loadMember);
+      setTimeout(() => {
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(later, { timeout: 2000 });
+        else later();
+      }, 3000);
+    }
+
+    function prime(member) {
+      if (!member || !member.photo) return Promise.resolve(false);
+      if (ready.includes(member)) return Promise.resolve(true);
+      const im = new Image();
+      im.decoding = 'async';
+      im.src = member.photo;
+      const p = typeof im.decode === 'function'
+        ? im.decode()
+        : new Promise((res, rej) => { im.onload = res; im.onerror = rej; });
+      return p.then(() => {
+        if (!ready.includes(member)) ready.push(member);
+        return true;
+      }).catch(() => false);
+    }
+
+    function timing(s) {
+      if (s.mode === 'stage') return { fin: STAGE_IN, hold: HOLD, fout: FADE };
+      return { fin: s.fadeMs, hold: GATE_ART.HOLD_MS, fout: s.fadeMs };
+    }
+
+    // Ambient characters hold until the next one arrives and fades out over them.
+    function slotFading(s) {
+      if (s.outAt != null) return true;
+      if (s.mode !== 'stage') return s.replacedAt != null;
+      const tm = timing(s);
+      return (play - s.start) >= tm.fin + tm.hold;
+    }
+
+    function slotHolding(s) {
+      return Boolean(s.active && s.member) && !slotFading(s);
+    }
+
+    function fadingIds() {
+      const ids = [];
+      slots.forEach((s) => {
+        if (s.active && s.member && slotFading(s)) ids.push(s.member.id);
       });
+      return ids;
     }
 
     function nextMember() {
       if (!ready.length) return null;
-      const visible = slots.filter((s) => s.active && s.outAt == null).map((s) => s.member && s.member.id);
+      if (ready.length === 1) {
+        lastShownId = ready[0].id;
+        return ready[0];
+      }
+      const blocked = fadingIds();
+      if (avoidId) blocked.push(avoidId);
+      const holding = slots.filter(slotHolding).map((s) => s.member.id);
       for (let tries = 0; tries < ready.length * 2 + 2; tries++) {
         if (deckPos >= deck.length) {
           deck = shuffle(ready);
@@ -407,7 +749,7 @@
           if (deck.length > 1 && deck[0].id === lastShownId) deck.push(deck.shift());
         }
         const m = deck[deckPos++];
-        if (!visible.includes(m.id) || (ready.length === 1 && laneCount() === 1)) {
+        if (!blocked.includes(m.id) && !holding.includes(m.id)) {
           lastShownId = m.id;
           return m;
         }
@@ -421,35 +763,46 @@
       s.el.style.opacity = '0';
     }
 
-    function spawn(lane, member, mode) {
+    function spawn(member, mode) {
       const slot = lane.slots[lane.next];
       lane.next ^= 1;
       const token = ++spawnSeq;
       slot.token = token;
-      const side = laneCount() === 2
-        ? lane.side
-        : (lane.lastSide = lane.lastSide === 'left' ? 'right' : 'left');
       lane.lastDir = -lane.lastDir;
       const dir = lane.lastDir;
 
       slot.img.src = member.photo;
       const go = () => {
         if (slot.token !== token) return;
+        const stage = (mode || 'normal') === 'stage';
         slot.member = member;
-        slot.side = side;
         slot.dir = dir;
         slot.mode = mode || 'normal';
         slot.start = play;
         slot.outAt = null;
+        slot.replacedAt = null;
+        slot.fadeMs = ambFade();
+        const tm = timing(slot);
+        slot.life = tm.fin + tm.hold + tm.fout;
+        slot.panPx = (stage ? STAGE_PAN : GATE_ART.DRIFT_X_PCT / 100) * slot.img.offsetWidth;
+        slot.dropPx = stage ? 0 : (GATE_ART.DRIFT_Y_PCT / 100) * slot.el.offsetHeight;
+        slot.zoom = stage ? STAGE_ZOOM : GATE_ART.ZOOM;
+        if (stage) {
+          slots.forEach((s) => { s.el.style.zIndex = ''; });
+        } else {
+          slots.forEach((s) => {
+            if (s === slot) return;
+            s.el.style.zIndex = '1';
+            if (s.active && s.mode !== 'stage' && s.outAt == null && s.replacedAt == null) s.replacedAt = play;
+          });
+          slot.el.style.zIndex = '2';
+          nextDue = play + ambPeriod();
+        }
         slot.active = true;
-        slot.el.dataset.side = side;
-        lane.tagSlot = slot;
-        const tagIdx = lanes.indexOf(lane);
-        const tag = tagEls[tagIdx];
-        if (tag) {
-          tag.dataset.side = side;
-          tag.querySelector('.tag-name').textContent = member.name || '';
-          tag.style.setProperty('--tag-accent', member.accent || '#ff3d8b');
+        if (!stage && arriveCb) {
+          const cb = arriveCb;
+          arriveCb = null;
+          cb();
         }
       };
       const p = typeof slot.img.decode === 'function' ? slot.img.decode() : Promise.resolve();
@@ -460,14 +813,23 @@
       if (!s.active) return;
       const t = play - s.start;
       const stage = s.mode === 'stage';
-      const fin = stage ? STAGE_IN : FADE;
-      const life = fin + HOLD + FADE;
-      if (t >= life) { hideSlot(s); return; }
-
-      const ein = easeOut(clamp01(t / fin));
-      let op = stage ? clamp01(t / 180) : clamp01(t / fin);
-      const tout = t - fin - HOLD;
-      if (tout > 0) op = 1 - easeIn(clamp01(tout / FADE));
+      const tm = timing(s);
+      const life = s.life;
+      let op;
+      if (stage) {
+        if (t >= life) { hideSlot(s); return; }
+        op = clamp01(t / 180);
+        const tout = t - tm.fin - tm.hold;
+        if (tout > 0) op = 1 - easeIn(clamp01(tout / tm.fout));
+      } else {
+        op = easeInOut(t / tm.fin);
+        if (s.replacedAt != null) {
+          const k = (play - s.replacedAt) / s.fadeMs;
+          if (k >= 1) { hideSlot(s); return; }
+          op = Math.min(op, fadeOutOf(k));
+        }
+      }
+      const ein = easeOut(clamp01(t / tm.fin));
       if (s.outAt != null) {
         const k = clamp01((play - s.outAt) / FORCE_OUT);
         op = Math.min(op, s.outFrom * (1 - k));
@@ -475,33 +837,18 @@
       }
 
       let x = 0;
-      let y = 0;
-      let sc = 1.02;
-      if (!reduceMotion.matches) {
-        const drift = t / life;
-        const sideSign = s.side === 'left' ? -1 : 1;
-        x = (stage ? 0 : sideSign * 4 * (1 - ein)) + s.dir * 2.2 * drift + (tout > 0 ? s.dir * 0.8 * clamp01(tout / FADE) : 0);
-        y = -1.1 * drift;
-        sc = stage ? 1.16 - 0.14 * ein : 1.06 - 0.04 * ein;
+      let dy = 0;
+      let z = 1;
+      if (stage ? !reduceMotion.matches : artDrifts(GATE_ART)) {
+        const k = t / life;
+        x = s.dir * s.panPx * (k - 0.5);
+        dy = s.dropPx * (k - 0.5);
+        z = 1 + s.zoom * k;
+        if (stage) z += 0.14 * (1 - ein);
       }
       s.opacity = op;
       s.el.style.opacity = op.toFixed(3);
-      s.el.style.transform = `translate3d(${x.toFixed(3)}%, ${y.toFixed(3)}%, 0) scale(${sc.toFixed(4)})`;
-    }
-
-    function updateTag(lane, i) {
-      const tag = tagEls[i];
-      if (!tag) return;
-      const s = lane.tagSlot;
-      let op = 0;
-      if (s && s.active && i < laneCount()) {
-        op = Math.min(clamp01((play - s.start - 500) / 500), s.opacity);
-      }
-      const rounded = Math.round(op * 100) / 100;
-      if (rounded !== lane.tagOp) {
-        lane.tagOp = rounded;
-        tag.style.opacity = String(rounded);
-      }
+      s.el.style.transform = `translate3d(${x.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${z.toFixed(4)})`;
     }
 
     function frame(ts) {
@@ -512,30 +859,37 @@
       last = ts;
       play += dt;
 
-      if (!reduceMotion.matches) {
-        const s = 1 + 0.04 * (1 - Math.cos((play / 40000) * Math.PI));
-        bgEl.style.transform = `scale(${s.toFixed(4)})`;
-      } else {
-        bgEl.style.transform = 'none';
+      if (!bgEl.hidden) {
+        if (!reduceMotion.matches) {
+          const s = 1 + 0.04 * (1 - Math.cos((play / 40000) * Math.PI));
+          bgEl.style.transform = `scale(${s.toFixed(4)})`;
+        } else {
+          bgEl.style.transform = 'none';
+        }
       }
 
-      const n = laneCount();
-      for (let i = 0; i < n; i++) {
-        const lane = lanes[i];
-        if (play >= lane.due) {
-          lane.due = play + PERIOD;
-          const m = nextMember();
-          if (m) spawn(lane, m, 'normal');
+      if (!paused && !idle && play >= nextDue) {
+        const m = nextMember();
+        if (m) {
+          avoidId = null;
+          spawn(m, 'normal');
+          nextDue = play + ambPeriod();
+        } else {
+          nextDue = play + 500;
         }
       }
       for (let i = 0; i < slots.length; i++) updateSlot(slots[i]);
-      for (let i = 0; i < lanes.length; i++) updateTag(lanes[i], i);
 
+      if ((paused || idle) && !anyActive()) {
+        stop();
+        return;
+      }
       raf = requestAnimationFrame(frame);
     }
 
     function start() {
-      if (running) return;
+      if (running || !inited) return;
+      if ((paused || idle) && !anyActive()) return;
       running = true;
       last = null;
       raf = requestAnimationFrame(frame);
@@ -566,17 +920,69 @@
           s.outFrom = s.opacity;
         }
       });
-      const lane = lanes[0];
       const a = lane.slots[lane.next];
       const b = lane.slots[lane.next ^ 1];
       if (a.active && !b.active) lane.next ^= 1;
       lastShownId = member.id;
-      spawn(lane, member, 'stage');
-      lanes[0].due = play + PERIOD;
-      lanes[1].due = play + PERIOD * 1.5;
+      spawn(member, 'stage');
+      nextDue = play + PERIOD;
+    }
+
+    function pause(on) {
+      if (on) {
+        paused = true;
+        slots.forEach((s) => {
+          if (s.active && s.outAt == null) {
+            s.outAt = play;
+            s.outFrom = s.opacity;
+          }
+        });
+        if (!document.hidden) start();
+      } else {
+        paused = false;
+        nextDue = play + 300;
+        if (!document.hidden) start();
+      }
+    }
+
+    function randomReady() {
+      if (!ready.length) return null;
+      return ready[Math.floor(Math.random() * ready.length)];
+    }
+
+    // Gate shown: no new characters; whatever is on screen stays until clear().
+    function hold() {
+      idle = true;
+      arriveCb = null;
+      avoidId = null;
+    }
+
+    // Fade out what is on screen (ambient: the crossfade out-curve against the gate's fade-in; solo: FORCE_OUT).
+    function clear() {
+      slots.forEach((s) => {
+        if (!s.active) return;
+        if (s.mode === 'stage') {
+          if (s.outAt == null) { s.outAt = play; s.outFrom = s.opacity; }
+        } else if (s.replacedAt == null) {
+          s.replacedAt = play;
+        }
+      });
+      if (!document.hidden) start();
+    }
+
+    // Back to the app backdrop: the first character arrives on the next frame; onArrive fires as it starts to fade in.
+    function wake(opts) {
+      const o = opts || {};
+      if (!idle) return;
+      idle = false;
+      avoidId = o.avoid || null;
+      arriveCb = o.onArrive || null;
+      nextDue = play;
+      if (!document.hidden) start();
     }
 
     function init() {
+      inited = true;
       pickBackdrop();
       preload();
       let resizeQueued = false;
@@ -594,13 +1000,20 @@
     return {
       init,
       takeStage,
+      prime,
+      pause,
+      hold,
+      clear,
+      wake,
+      randomReady,
+      readyList: () => ready.slice(),
       isReady: (m) => Boolean(m && ready.includes(m))
     };
   })();
 
   /* ================= State ================= */
   let pass = store.get(STORE_KEYS.PASS) || '';
-  let selectedMember = null;
+  let selectedMembers = [];
   let media = null; // { file, kind, type, name, url, origSize }
   let mediaSeq = 0;
   let undoStash = null;
@@ -616,15 +1029,18 @@
 
   const STEPS = ['who', 'media', 'say', 'review'];
   const STEP_TITLES = {
-    who: 'מי אתה?',
+    who: 'מי מופיע?',
     media: 'תמונה או סרטון',
     say: 'מסר לעתיד',
     review: 'בדיקה אחרונה'
   };
   let step = 'who';
   let navLock = false;
-  let autoAdvanceT = 0;
   let returnTo = null;
+  let sendAnyway = false;
+  let pendingResume = null;
+  let draftTimer = 0;
+  let encodedBody = null;
   let pendingFinish = null;
   let preparing = false;
   let hintActive = false;
@@ -632,7 +1048,12 @@
   let hintInlineT = 0;
   let navKey = '';
 
-  const currentName = () => (selectedMember ? selectedMember.name : els.nameInput.value.trim());
+  const MAX_TAGS = Math.max(1, Math.min(16, Number(CFG.MAX_TAGS) || 8));
+  const currentName = () => (selectedMembers.length
+    ? selectedMembers.map((m) => m.name).join(', ')
+    : els.nameInput.value.trim());
+  const sortedIds = () => selectedMembers.map((m) => m.id).slice().sort();
+  const customName = () => (selectedMembers.length ? '' : els.nameInput.value.trim());
 
   function findMember(text) {
     const q = (text || '').trim().toLowerCase();
@@ -654,6 +1075,108 @@
     return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
   }
 
+  const Draft = {
+    ok: false,
+    db: null,
+    open() {
+      if (this.db) return Promise.resolve(this.db);
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('no idb')); return; }
+        const req = indexedDB.open('vice_capsule_draft_2026', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('draft')) db.createObjectStore('draft');
+        };
+        req.onsuccess = () => { this.db = req.result; resolve(this.db); };
+        req.onerror = () => reject(req.error || new Error('idb'));
+      });
+    },
+    tx(mode, fn) {
+      return this.open().then((db) => new Promise((resolve, reject) => {
+        const tx = db.transaction('draft', mode);
+        const store = tx.objectStore('draft');
+        const req = fn(store);
+        tx.oncomplete = () => resolve(req && req.result);
+        tx.onerror = () => reject(tx.error || new Error('idb'));
+        tx.onabort = () => reject(tx.error || new Error('idb'));
+      }));
+    },
+    async probe() {
+      try {
+        await this.tx('readwrite', (s) => s.put({ probe: 1 }, 'probe'));
+        await this.tx('readwrite', (s) => s.delete('probe'));
+        this.ok = true;
+      } catch {
+        this.ok = false;
+      }
+      return this.ok;
+    },
+    load() {
+      if (!this.ok) return Promise.resolve(null);
+      return this.tx('readonly', (s) => s.get('current')).catch(() => null);
+    },
+    async save(patch) {
+      if (!this.ok) throw new Error('idb');
+      const prev = (await this.load()) || {};
+      const next = Object.assign({}, prev, patch, { at: Date.now() });
+      await this.tx('readwrite', (s) => s.put(next, 'current'));
+      return next;
+    },
+    clear() {
+      if (!this.ok) return Promise.resolve();
+      return this.tx('readwrite', (s) => s.delete('current')).catch(() => {});
+    }
+  };
+
+  function draftParts() {
+    return (messageTextSafe() ? 'n' : '') + (media ? 'm' : '');
+  }
+  function messageTextSafe() {
+    try { return els.messageInput.value.trim(); } catch { return ''; }
+  }
+
+  function draftRecord(extra) {
+    const ids = sortedIds();
+    return Object.assign({
+      memberIds: ids,
+      customName: ids.length ? '' : customName(),
+      message: messageTextSafe(),
+      blob: media ? media.file : null,
+      meta: media ? { name: media.name, type: media.type, kind: media.kind, size: media.file.size } : null,
+      uploadId: uploadId,
+      inFlight: false,
+      parts: draftParts()
+    }, extra || {});
+  }
+
+  function queueDraft() {
+    if (!Draft.ok || sending) return;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => { draftTimer = 0; flushDraft(); }, 400);
+  }
+
+  function flushDraft(extra) {
+    if (!Draft.ok) return Promise.resolve();
+    clearTimeout(draftTimer);
+    draftTimer = 0;
+    return Draft.save(draftRecord(extra)).catch(() => {});
+  }
+
+  function persistPeople() {
+    if (selectedMembers.length) store.set(STORE_KEYS.IDS, JSON.stringify(sortedIds()));
+    else if (customName()) store.set(STORE_KEYS.IDS, JSON.stringify({ custom: customName() }));
+    else store.del(STORE_KEYS.IDS);
+    store.del(STORE_KEYS.NAME);
+  }
+
+  function payloadChanged() {
+    if (!sending) {
+      uploadId = null;
+      sendAnyway = false;
+    }
+    flushDraft({ uploadId: null, inFlight: false });
+  }
+
   /* ================= HUD: wanted stars ================= */
   function renderStars(isNew) {
     const n = Math.min(uploadCount, 5);
@@ -668,6 +1191,7 @@
   /* ================= Screens ================= */
   function setScreen(name) {
     const app = name === 'app';
+    const fromApp = !app && els.body.classList.contains('screen-app');
     els.body.classList.toggle('screen-gate', !app);
     els.body.classList.toggle('screen-app', app);
     els.gateScreen.hidden = app;
@@ -675,14 +1199,326 @@
     els.submitBar.hidden = !app;
     if (!app) {
       els.gateBtnLabel.textContent = 'פתח את הכספת';
+      if (fromApp) restartAnim(els.gateScreen, 'is-fading-in');
     } else {
       armGuard();
     }
+    fitStage();
+    if (app) stopGateArt(); else startGateArt();
+    if (app) requestAnimationFrame(() => rememberPanelTop());
+  }
+
+  const ART_HAIR = 0.071;
+  const ART_SHOULDER = 0.65;
+  const ART_BUST = 0.78;
+  const FRAME_ROOM = GATE_ART.HEADROOM_PCT / 100;
+  const FRAME_SHOWN = 1 - GATE_ART.PANEL_OVERLAP_PCT / 100;
+  // If the rule needs more than MAX_SCALE: allow 2% more headroom, then 3% less panel overlap.
+  const FRAME_TRIES = [
+    [FRAME_ROOM, FRAME_SHOWN],
+    [FRAME_ROOM + 0.02, FRAME_SHOWN],
+    [FRAME_ROOM + 0.02, FRAME_SHOWN + 0.03]
+  ];
+  /* ---- Gate art: its own ArtLoop while the gate is shown; Stage owns the app backdrop ---- */
+  function gateOrder(current) {
+    const order = shuffleMembers(Stage.readyList().filter((m) => m && m.photo));
+    if (current && order.length > 1 && order[0] === current) order.push(order.shift());
+    return order;
+  }
+
+  // The canvas scan below is a synchronous full-size decode that lands on the swap and holds every fade,
+  // so roster `hair` values skip it; the scan only runs for a photo without one.
+  const hairMarks = {};
+  ROSTER.forEach((m) => {
+    if (m && m.photo && Number.isFinite(m.hair)) hairMarks[m.photo] = m.hair / 100;
+  });
+  function hairFor(img) {
+    if (!img || !img.getAttribute('src')) return ART_HAIR;
+    const key = img.getAttribute('src');
+    if (hairMarks[key] != null) return hairMarks[key];
+    if (!img.complete || !img.naturalWidth) return ART_HAIR;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 75;
+      c.height = 100;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, 75, 100);
+      const px = ctx.getImageData(0, 0, 75, 100).data;
+      let hair = 7;
+      hairSearch: for (let y = 0; y < 100; y++) {
+        for (let x = 0; x < 75; x++) {
+          if (px[(y * 75 + x) * 4 + 3] > 24) { hair = y; break hairSearch; }
+        }
+      }
+      hairMarks[key] = hair / 100;
+      return hairMarks[key];
+    } catch {
+      return ART_HAIR;
+    }
+  }
+
+  // The box is framed for ART_HAIR; each image starts at its own frame (its measured hair line) inside it.
+  function placeGateArt(img) {
+    const g = stageGeo;
+    const base = frameFor(ART_HAIR);
+    const own = frameFor(hairFor(img));
+    if (!base || !own) return null;
+    const baseH = base.s * g.H;
+    const ownH = own.s * g.H;
+    const boxH = baseH / gateArt.baseScale();
+    return { s: ownH / boxH, y: ((own.y - ownH / 2) - (base.y - baseH / 2)) / boxH };
+  }
+
+  const HANDOFF_WAIT_MS = 1500;
+  let gateLive = false;
+  let gateBoxAnim = null;
+  let gateHandoffT = 0;
+
+  const gateArt = ArtLoop({
+    a: els.gateHeroA,
+    b: els.gateHeroB,
+    config: GATE_ART,
+    order: gateOrder,
+    refill: true,
+    waitMs: 300,
+    place: placeGateArt,
+    instantFirst: () => document.body.classList.contains('has-overlay'),
+    onFirst: () => {
+      clearTimeout(gateHandoffT);
+      Stage.clear();
+    }
+  });
+
+  // Gate shown: Stage stops spawning and fades its characters out against the gate's first fade-in.
+  function startGateArt() {
+    if (gateLive || !els.gateArt) return;
+    gateLive = true;
+    clearTimeout(gateHandoffT);
+    if (gateBoxAnim) { gateBoxAnim.cancel(); gateBoxAnim = null; }
+    els.gateArt.style.opacity = '';
+    gateArt.stop();
+    gateArt.clear();
+    els.gateArt.hidden = false;
+    Stage.hold();
+    gateHandoffT = setTimeout(() => Stage.clear(), HANDOFF_WAIT_MS);
+    gateArt.prepare();
+    gateArt.play();
+  }
+
+  // App shown: no new gate characters; Stage's first backdrop character fades in and the gate box fades
+  // out over it with the same crossfade curves, then the gate images are cancelled and cleared.
+  function stopGateArt() {
+    clearTimeout(gateHandoffT);
+    if (!gateLive) { Stage.wake(); return; }
+    gateLive = false;
+    gateArt.stop();
+    const box = els.gateArt;
+    const onScreen = gateArt.member();
+    let fading = false;
+    const finish = () => {
+      if (gateLive) return;
+      gateBoxAnim = null;
+      gateArt.clear();
+      box.hidden = true;
+      box.style.opacity = '';
+    };
+    const fadeOut = () => {
+      if (fading || gateLive) return;
+      fading = true;
+      clearTimeout(gateHandoffT);
+      if (!onScreen || typeof box.animate !== 'function') { finish(); return; }
+      box.style.opacity = '0';
+      gateBoxAnim = box.animate(ART_OUT_FRAMES, { duration: GATE_ART.FADE_MS, easing: 'linear' });
+      gateBoxAnim.onfinish = finish;
+    };
+    gateHandoffT = setTimeout(fadeOut, HANDOFF_WAIT_MS);
+    Stage.wake({ avoid: onScreen && onScreen.id, onArrive: fadeOut });
+  }
+
+  let stageGeo = null;
+
+  // Art is composed alike: hair at ~0.07, chin at or above 0.60, shoulders by 0.65, upper chest at 0.78.
+  // Returns the art's offset/scale about the bottom centre of a 70svh-tall reference (H), or null off the gate.
+  function frameFor(hair) {
+    const g = stageGeo;
+    if (!g || !g.gate) return null;
+    const H = g.H;
+    const yFor = (top, s) => top - g.vh + s * (1 - hair) * H;
+    let s = 0;
+    let top = 0;
+    let mode = 'centre';
+    for (const [room, cover] of FRAME_TRIES) {
+      const hairTarget = g.freeTop + room * g.freeH;
+      const fit = (g.gateTop - hairTarget) / (cover * (ART_BUST - hair) * H);
+      if (fit <= GATE_ART.MAX_SCALE) {
+        s = Math.max(GATE_ART.MIN_SCALE, fit);
+        top = hairTarget;
+        mode = 'rule';
+        break;
+      }
+    }
+    if (mode === 'centre') {
+      const block = (ART_SHOULDER - hair) * H;
+      s = Math.max(GATE_ART.MIN_SCALE, Math.min(GATE_ART.MAX_SCALE, (g.freeH * 0.9) / block));
+      top = g.freeTop + (g.freeH - block * s) / 2;
+    }
+    s *= GATE_ART.SIZE;
+    const y = yFor(top, s) - GATE_ART.LIFT_PX;
+    return { y, s, mode };
+  }
+
+  // The gate art box (750×1000 local, transform-only): the frame above, shrunk about its centre by the
+  // cover scale, so the art drawn at that scale lands exactly on the frame. Side + bottom fades live on
+  // the box and never move; the bottom fade ends at the panel top. Re-fit only from fitStage.
+  const GATE_BOX_W = 750;
+  const GATE_BOX_H = 1000;
+  const GATE_GLIDE_MS = 600;
+  function fitGateArt(glide) {
+    const box = els.gateArt;
+    const g = stageGeo;
+    const f = frameFor(ART_HAIR);
+    if (!box || !f) return;
+    const artH = f.s * g.H;
+    const k = artH / GATE_BOX_H / gateArt.baseScale();
+    const tx = (g.vw - GATE_BOX_W * k) / 2;
+    const ty = g.vh + f.y - artH / 2 - (GATE_BOX_H * k) / 2;
+    const fade = Math.max(40, (ty + GATE_BOX_H * k - g.gateTop) / k);
+    box.style.transition = glide ? `transform ${GATE_GLIDE_MS}ms var(--ease-out)` : 'none';
+    box.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${k.toFixed(5)})`;
+    box.style.setProperty('--fade-px', `${fade.toFixed(1)}px`);
+    box.dataset.frame = f.mode;
+  }
+
+  function fitShell() {
+    if (!els.body.classList.contains('screen-app')) return;
+    const shell = document.querySelector('.shell');
+    const hud = document.querySelector('.hud');
+    const bar = els.submitBar;
+    if (!shell || !hud || !bar || bar.hidden) return;
+    if (els.body.classList.contains('is-typing')) return;
+    if (getComputedStyle(bar).display === 'none' || bar.getBoundingClientRect().height === 0) return;
+    const hudBottom = hud.getBoundingClientRect().bottom;
+    const barTop = bar.getBoundingClientRect().top;
+    shell.style.paddingTop = `${Math.ceil(hudBottom + 8)}px`;
+    shell.style.paddingBottom = `${Math.ceil(window.innerHeight - barTop + 8)}px`;
+    fitCards();
+  }
+
+  // Step 1 fits between the bars: if the panel is taller than the room left, the name cards shrink
+  // (84px → floor 64px; avatar 52 → 40px, name 13 → 12px via --card-k). Runs on resize and step change only.
+  const CARD_MAX = 84;
+  const CARD_MIN = 64;
+  function fitCards() {
+    const chips = els.rosterChips;
+    if (!chips || !chips.classList.contains('is-cards') || !els.objWho || els.objWho.hidden) return;
+    if (step !== 'who' || els.appScreen.hidden || els.body.classList.contains('is-typing')) return;
+    chips.style.removeProperty('--card-h');
+    chips.style.removeProperty('--card-k');
+    const shell = document.querySelector('.shell');
+    const cs = getComputedStyle(shell);
+    const room = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const stepsEl = els.objWho.parentElement;
+    const need = els.appScreen.getBoundingClientRect().height - stepsEl.getBoundingClientRect().height + els.objWho.offsetHeight;
+    const cols = getComputedStyle(chips).gridTemplateColumns.split(' ').length || 1;
+    const rows = Math.ceil(chips.children.length / cols);
+    const over = need - room;
+    if (over <= 0 || !rows) return;
+    const h = Math.max(CARD_MIN, Math.floor(CARD_MAX - over / rows));
+    chips.style.setProperty('--card-h', `${h}px`);
+    chips.style.setProperty('--card-k', ((h - CARD_MIN) / (CARD_MAX - CARD_MIN)).toFixed(3));
+  }
+
+  function fitStage() {
+    fitShell();
+    const hud = document.querySelector('.hud');
+    const hudBottom = hud ? hud.getBoundingClientRect().bottom : 0;
+    const vh = window.innerHeight;
+    const actor = document.querySelector('#stage .actor');
+    const H = actor ? actor.offsetHeight : vh * 0.7;
+    const gate = els.body.classList.contains('screen-gate') && els.gateScreen && !els.gateScreen.hidden;
+    const gateTop = gate ? els.gateScreen.getBoundingClientRect().top : vh;
+    const vw = els.gateArt && els.gateArt.parentElement ? els.gateArt.parentElement.clientWidth : window.innerWidth;
+    const was = stageGeo;
+    stageGeo = { gate, vw, vh, H, freeTop: hudBottom, gateTop, freeH: Math.max(10, gateTop - hudBottom) };
+    const same = was && was.gate === gate && was.vw === vw && was.vh === vh && was.H === H &&
+      Math.abs(was.gateTop - gateTop) < 0.5 && Math.abs(was.freeTop - hudBottom) < 0.5;
+    if (same || !gate) return;
+    // Glide only when the gate panel changes height under a character already on screen.
+    const glide = Boolean(was && was.gate) && els.body.classList.contains('stage-anim') && !reduceMotion.matches &&
+      Boolean(gateArt.member());
+    fitGateArt(glide);
+  }
+  if (typeof reduceMotion.addEventListener === 'function') {
+    reduceMotion.addEventListener('change', () => { stageGeo = null; fitStage(); });
+  }
+
+  let panelTop = null;
+  let flipBusy = false;
+  let flipQueued = false;
+
+  function rememberPanelTop() {
+    if (!els.appScreen || els.appScreen.hidden) { panelTop = null; return; }
+    panelTop = els.appScreen.getBoundingClientRect().top;
+  }
+
+  function flipPanel() {
+    if (!els.appScreen || els.appScreen.hidden) { panelTop = null; return; }
+    const top = els.appScreen.getBoundingClientRect().top;
+    if (panelTop == null) { panelTop = top; return; }
+    const dy = panelTop - top;
+    panelTop = top;
+    if (Math.abs(dy) < 1.5) return;
+    if (reduceMotion.matches || els.body.classList.contains('is-typing') || navLock || flipBusy) {
+      if (navLock) flipQueued = true;
+      return;
+    }
+    flipBusy = true;
+    const panel = els.appScreen;
+    panel.style.transition = 'none';
+    panel.style.transform = `translateY(${dy}px)`;
+    requestAnimationFrame(() => {
+      panel.style.transition = 'transform var(--dur-state) var(--ease-out)';
+      panel.style.transform = 'none';
+      const done = () => {
+        panel.style.transition = '';
+        panel.style.transform = '';
+        flipBusy = false;
+        rememberPanelTop();
+      };
+      panel.addEventListener('transitionend', done, { once: true });
+      setTimeout(done, 320);
+    });
+  }
+
+  function watchLayout() {
+    if (typeof ResizeObserver === 'function') {
+      const gateObs = new ResizeObserver(() => fitStage());
+      gateObs.observe(els.gateScreen);
+      const panelObs = new ResizeObserver(() => {
+        if (navLock) { flipQueued = true; return; }
+        flipPanel();
+        fitStage();
+      });
+      panelObs.observe(els.appScreen);
+    }
+    const onView = () => fitStage();
+    window.addEventListener('resize', onView);
+    window.addEventListener('orientationchange', onView);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitStage());
+    fitStage();
   }
 
   function enterApp(animated) {
+    const after = () => {
+      if (pendingResume && pass) {
+        const a = pendingResume;
+        pendingResume = null;
+        runSend(() => resumeSend(a), a);
+      }
+    };
     if (!animated || reduceMotion.matches) {
       setScreen('app');
+      after();
       return;
     }
     let done = false;
@@ -693,6 +1529,7 @@
       setScreen('app');
       window.scrollTo(0, 0);
       restartAnim(els.appScreen, 'slide-in');
+      after();
     };
     els.gateScreen.classList.add('slide-out');
     els.gateScreen.addEventListener('animationend', finish, { once: true });
@@ -700,6 +1537,9 @@
   }
   els.appScreen.addEventListener('animationend', (e) => {
     if (e.target === els.appScreen) els.appScreen.classList.remove('slide-in');
+  });
+  els.gateScreen.addEventListener('animationend', (e) => {
+    if (e.target === els.gateScreen) els.gateScreen.classList.remove('is-fading-in');
   });
 
   function showMsg(el, text, info) {
@@ -764,7 +1604,7 @@
 
     let res = null;
     try {
-      res = await fetchJson(apiUrl({ action: 'verify', code }), GET_OPTS, CFG.VERIFY_TIMEOUT_MS || 12000);
+      res = await fetchJson(apiUrl({ action: 'verify', code: code.toUpperCase() }), GET_OPTS, CFG.VERIFY_TIMEOUT_MS || 12000);
     } catch {
       res = null;
     }
@@ -796,6 +1636,42 @@
   });
 
   /* ================= Name: chips + search ================= */
+  const NAME_PH = {
+    cards: 'חיפוש או שם אחר…',
+    search: 'חיפוש שם...',
+    custom: 'כתוב את השם שלך'
+  };
+  const cardsLayout = () => ROSTER.length > 8;
+
+  function resetNamePlaceholder() {
+    els.nameInput.placeholder = cardsLayout() ? NAME_PH.cards : NAME_PH.search;
+  }
+
+  function syncNameRow() {
+    if (!els.nameRow) return;
+    if (cardsLayout()) {
+      els.nameRow.hidden = false;
+      return;
+    }
+    const custom = Boolean(currentName() && !selectedMembers.length);
+    const typingCustom = els.nameInput.placeholder === NAME_PH.custom;
+    els.nameRow.hidden = !(custom || typingCustom);
+  }
+
+  const FACE_DEFAULT = { x: 50, y: 42, zoom: 1 };
+  // A square crop in a square box has no object-position slack, so the face point is moved with translate.
+  function frameFace(img, face) {
+    const num = (v, def, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
+    const f = face || {};
+    const x = num(f.x, FACE_DEFAULT.x, 0, 100);
+    const y = num(f.y, FACE_DEFAULT.y, 0, 100);
+    const zoom = num(f.zoom, FACE_DEFAULT.zoom, 1, 2);
+    const plain = x === FACE_DEFAULT.x && y === FACE_DEFAULT.y && zoom === 1;
+    img.style.objectPosition = plain ? '' : `${x}% ${y}%`;
+    img.style.transformOrigin = plain ? '' : `${x}% ${y}%`;
+    img.style.transform = plain ? '' : `translate(${FACE_DEFAULT.x - x}%, ${FACE_DEFAULT.y - y}%) scale(${zoom})`;
+  }
+
   function buildAvatar(member) {
     const wrap = document.createElement('span');
     wrap.className = 'chip-avatar';
@@ -803,87 +1679,122 @@
     img.alt = '';
     img.decoding = 'async';
     img.loading = 'lazy';
-    img.src = (member && member.photo) || CFG.SILHOUETTE || '';
+    img.width = 192;
+    img.height = 192;
+    img.src = (member && member.avatar) || CFG.SILHOUETTE || '';
+    if (member && member.avatar) frameFace(img, member.face);
     img.addEventListener('error', () => {
-      if (CFG.SILHOUETTE && !img.src.endsWith(CFG.SILHOUETTE)) img.src = CFG.SILHOUETTE;
+      if (CFG.SILHOUETTE && !img.src.endsWith(CFG.SILHOUETTE)) {
+        frameFace(img, null);
+        img.src = CFG.SILHOUETTE;
+      }
     }, { once: true });
     wrap.appendChild(img);
     return wrap;
   }
 
   function renderChips() {
+    const cards = cardsLayout();
     els.rosterChips.textContent = '';
+    els.rosterChips.classList.toggle('is-cards', cards);
+    if (els.objWho) els.objWho.classList.toggle('is-cards', cards);
     ROSTER.forEach((member) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'chip';
       btn.dataset.id = member.id;
-      btn.style.setProperty('--chip-accent', member.accent || '#ff3d8b');
+      btn.setAttribute('aria-pressed', 'false');
       btn.appendChild(buildAvatar(member));
       const nm = document.createElement('span');
       nm.className = 'chip-name';
       nm.textContent = member.name;
       btn.appendChild(nm);
-      btn.addEventListener('click', () => selectMember(member, true, btn));
+      const check = document.createElement('span');
+      check.className = 'chip-check';
+      check.setAttribute('aria-hidden', 'true');
+      check.appendChild(svgIcon('i-check'));
+      btn.appendChild(check);
+      btn.addEventListener('click', () => toggleMember(member, true));
       els.rosterChips.appendChild(btn);
     });
 
-    const other = document.createElement('button');
-    other.type = 'button';
-    other.className = 'chip chip-other';
-    const av = document.createElement('span');
-    av.className = 'chip-avatar';
-    av.appendChild(svgIcon('i-user-plus'));
-    other.appendChild(av);
-    const lbl = document.createElement('span');
-    lbl.className = 'chip-name';
-    lbl.textContent = 'מישהו אחר';
-    other.appendChild(lbl);
-    other.addEventListener('click', () => {
-      feedback('select');
-      clearAutoAdvance();
-      selectedMember = null;
-      els.nameInput.value = '';
-      els.nameInput.placeholder = 'כתוב את השם שלך';
-      highlightChips();
-      onNameChanged();
-      try { els.nameInput.focus(); } catch {}
-    });
-    els.rosterChips.appendChild(other);
+    if (!cards) {
+      const other = document.createElement('button');
+      other.type = 'button';
+      other.className = 'chip chip-other';
+      const av = document.createElement('span');
+      av.className = 'chip-avatar';
+      av.appendChild(svgIcon('i-user-plus'));
+      other.appendChild(av);
+      const lbl = document.createElement('span');
+      lbl.className = 'chip-name';
+      lbl.textContent = 'מישהו אחר';
+      other.appendChild(lbl);
+      other.addEventListener('click', () => {
+        feedback('select');
+        selectedMembers = [];
+        els.nameInput.value = '';
+        els.nameInput.placeholder = NAME_PH.custom;
+        persistPeople();
+        highlightChips();
+        syncNameRow();
+        onNameChanged();
+        try { els.nameInput.focus(); } catch {}
+      });
+      els.rosterChips.appendChild(other);
+    }
+    resetNamePlaceholder();
+    syncNameRow();
   }
 
   function highlightChips() {
     els.rosterChips.querySelectorAll('.chip[data-id]').forEach((c) => {
-      const on = Boolean(selectedMember && c.dataset.id === selectedMember.id);
+      const on = selectedMembers.some((m) => m.id === c.dataset.id);
       c.classList.toggle('is-selected', on);
       c.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
 
   function onNameChanged() {
-    if (!sending) uploadId = null;
+    payloadChanged();
+    persistPeople();
     refresh();
   }
 
-  function selectMember(member, withFx, chipEl) {
-    if (sending) return;
-    selectedMember = member;
-    els.nameInput.value = member.name;
+  function rosterIndex(id) {
+    return ROSTER.findIndex((m) => m.id === id);
+  }
+
+  function refuseCap() {
+    feedback('error');
+    hint(MSG.MAX_TAGS);
+    return false;
+  }
+
+  function toggleMember(member, withFx) {
+    if (sending || !member) return false;
+    const idx = selectedMembers.findIndex((m) => m.id === member.id);
+    if (idx >= 0) {
+      selectedMembers.splice(idx, 1);
+    } else {
+      if (selectedMembers.length >= MAX_TAGS) return refuseCap();
+      selectedMembers.push(member);
+      selectedMembers.sort((a, b) => rosterIndex(a.id) - rosterIndex(b.id));
+      els.nameInput.value = '';
+    }
     els.nameDropdown.hidden = true;
-    store.set(STORE_KEYS.NAME, member.name);
     highlightChips();
     onNameChanged();
+    syncNameRow();
     if (withFx) {
       feedback('select');
-      const chip = chipEl || els.rosterChips.querySelector(`.chip[data-id="${CSS.escape(member.id)}"]`);
-      if (chip) restartAnim(chip, 'is-sweeping');
-      Stage.takeStage(member);
-      clearAutoAdvance();
-      autoAdvanceT = setTimeout(() => {
-        autoAdvanceT = 0;
-        if (step === 'who') onNext();
-      }, 350);
+      if (selectedMembers.some((m) => m.id === member.id)) {
+        Stage.prime(member).then((ok) => {
+          if (ok && selectedMembers.some((m) => m.id === member.id)) Stage.takeStage(member);
+        });
+      }
     }
+    return true;
   }
 
   function renderDropdown(query) {
@@ -894,7 +1805,7 @@
       (m.name || '').toLowerCase().includes(q) ||
       (Array.isArray(m.aliases) && m.aliases.some((a) => String(a).toLowerCase().includes(q)))
     );
-    if (!matches.length || (matches.length === 1 && selectedMember === matches[0])) {
+    if (!matches.length) {
       els.nameDropdown.hidden = true;
       return;
     }
@@ -905,7 +1816,7 @@
       item.textContent = m.name;
       item.addEventListener('pointerdown', (e) => e.preventDefault());
       item.addEventListener('click', () => {
-        selectMember(m, true);
+        if (toggleMember(m, true)) els.nameInput.value = '';
         try { els.nameInput.blur(); } catch {}
       });
       els.nameDropdown.appendChild(item);
@@ -915,15 +1826,25 @@
 
   els.nameInput.addEventListener('input', () => {
     const v = els.nameInput.value;
-    selectedMember = findMember(v);
+    const exact = findMember(v);
+    if (exact && v.trim()) {
+      if (toggleMember(exact, true)) els.nameInput.value = '';
+      renderDropdown(els.nameInput.value);
+      return;
+    }
+    if (selectedMembers.length) {
+      renderDropdown(v);
+      return;
+    }
     highlightChips();
     renderDropdown(v);
+    syncNameRow();
     onNameChanged();
   });
   els.nameInput.addEventListener('blur', () => {
     setTimeout(() => { els.nameDropdown.hidden = true; }, 160);
-    const n = currentName();
-    if (n) store.set(STORE_KEYS.NAME, n);
+    persistPeople();
+    flushDraft();
   });
   els.nameInput.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
@@ -1002,10 +1923,28 @@
     return new File([blob], `${stem}.jpg`, { type: 'image/jpeg' });
   }
 
-  function mediaLabel(m) {
-    const kind = m.kind === 'video' ? 'סרטון' : 'תמונה';
-    if (m.origSize && m.file.size < m.origSize) return `${kind} מוכנה · ${fmtMB(m.origSize)} → ${fmtMB(m.file.size)}`;
-    return `${kind} מוכן${m.kind === 'video' ? '' : 'ה'} · ${fmtMB(m.file.size)}`;
+  function fmtDur(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return '';
+    const s = Math.round(sec);
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  function mediaLabel(m, duration) {
+    const size = document.createElement('span');
+    size.dir = 'ltr';
+    size.textContent = fmtMB(m.file.size);
+    const line = document.createElement('span');
+    if (m.kind === 'video' && duration) {
+      const d = document.createElement('span');
+      d.dir = 'ltr';
+      d.textContent = fmtDur(duration);
+      line.appendChild(d);
+      line.appendChild(document.createTextNode(' · '));
+    }
+    line.appendChild(size);
+    return line;
   }
 
   function buildMediaNode(m) {
@@ -1030,18 +1969,57 @@
     return img;
   }
 
+  function syncMediaChrome() {
+    els.mediaTiles.classList.toggle('is-compact', Boolean(media));
+  }
+
+  function paintPreviewMeta(duration) {
+    els.previewText.textContent = '';
+    if (!media) return;
+    if (els.previewKind) els.previewKind.textContent = media.kind === 'video' ? 'סרטון מצורף' : 'תמונה מצורפת';
+    els.previewText.appendChild(mediaLabel(media, duration));
+    if (media.kind === 'video' && duration > 20) {
+      els.previewText.appendChild(document.createTextNode(' · ארוך, עדיף 10 שנ׳'));
+    }
+  }
+
+  function setPreviewPlaying(on) {
+    if (!els.previewPlay) return;
+    els.previewPlay.hidden = !media || media.kind !== 'video' ? true : on;
+    els.previewPlay.setAttribute('aria-label', on ? 'השהה' : 'נגן');
+    els.previewPlay.classList.toggle('is-playing', Boolean(on));
+  }
+
   function renderPreview(animate) {
     els.previewMedia.textContent = '';
-    if (!media) { els.preview.hidden = true; return; }
+    if (els.previewDur) { els.previewDur.hidden = true; els.previewDur.textContent = ''; }
+    setPreviewPlaying(false);
+    if (!media) { els.preview.hidden = true; syncMediaChrome(); return; }
     const node = buildMediaNode(media);
     if (media.kind === 'video') {
+      node.muted = true;
+      node.playsInline = true;
+      node.setAttribute('playsinline', '');
+      node.preload = 'metadata';
       node.addEventListener('loadedmetadata', () => {
-        if (node.duration > 20) els.previewText.textContent = `${mediaLabel(media)} · ארוך, עדיף 10 שנ׳`;
+        if (els.previewDur && Number.isFinite(node.duration)) {
+          els.previewDur.textContent = fmtDur(node.duration);
+          els.previewDur.hidden = false;
+        }
+        paintPreviewMeta(node.duration);
       }, { once: true });
+      node.addEventListener('ended', () => setPreviewPlaying(false));
+      node.addEventListener('click', () => {
+        if (node.paused) node.play().then(() => setPreviewPlaying(true)).catch(() => {});
+        else { node.pause(); setPreviewPlaying(false); }
+      });
+      setPreviewPlaying(false);
+      if (els.previewPlay) els.previewPlay.hidden = false;
     }
     els.previewMedia.appendChild(node);
-    els.previewText.textContent = mediaLabel(media);
+    paintPreviewMeta(0);
     els.preview.hidden = false;
+    syncMediaChrome();
     if (animate) restartAnim(els.preview, 'is-dropping');
   }
 
@@ -1049,10 +2027,11 @@
     if (media && media.url) URL.revokeObjectURL(media.url);
     m.url = URL.createObjectURL(m.file);
     media = m;
-    uploadId = null;
     hideMsg(els.formMsg);
     renderPreview(true);
     feedback('shutter');
+    payloadChanged();
+    flushDraft();
     refresh();
   }
 
@@ -1062,6 +2041,7 @@
     if (undoStash) {
       if (undoStash.media && undoStash.media.url) URL.revokeObjectURL(undoStash.media.url);
       undoStash = null;
+      flushDraft({ blob: null, meta: null });
     }
     els.undoBar.hidden = true;
   }
@@ -1074,8 +2054,12 @@
     uploadId = null;
     els.previewMedia.textContent = '';
     els.preview.hidden = true;
+    if (els.previewPlay) els.previewPlay.hidden = true;
+    if (els.previewDur) els.previewDur.hidden = true;
     els.undoBar.hidden = false;
+    syncMediaChrome();
     undoTimer = setTimeout(finalizeUndo, 4000);
+    flushDraft({ blob: null, meta: null, uploadId: null, inFlight: false });
     refresh();
   }
 
@@ -1088,6 +2072,7 @@
     undoStash = null;
     els.undoBar.hidden = true;
     renderPreview(true);
+    flushDraft();
     refresh();
   }
 
@@ -1097,6 +2082,7 @@
     media = null;
     els.previewMedia.textContent = '';
     els.preview.hidden = true;
+    syncMediaChrome();
   }
 
   els.removeMediaBtn.addEventListener('click', removeMedia);
@@ -1157,9 +2143,11 @@
 
   /* ================= Message + dice ================= */
   els.messageInput.addEventListener('input', () => {
-    if (!sending) uploadId = null;
+    payloadChanged();
+    queueDraft();
     refresh();
   });
+  els.messageInput.addEventListener('blur', () => { flushDraft(); });
 
   els.diceBtn.addEventListener('click', () => {
     if (!PROMPTS.length) return;
@@ -1218,12 +2206,7 @@
     return MSG.NEED_CONTENT;
   }
 
-  function clearAutoAdvance() {
-    if (autoAdvanceT) {
-      clearTimeout(autoAdvanceT);
-      autoAdvanceT = 0;
-    }
-  }
+  function clearAutoAdvance() {}
 
   function clearHints() {
     if (hintBarT) { clearTimeout(hintBarT); hintBarT = 0; }
@@ -1284,9 +2267,11 @@
     const from = step;
     const toEl = stepEl(name);
     const fromEl = stepEl(from);
+    const stepsEl = toEl.parentElement;
     const forward = stepIndex(name) > stepIndex(from);
     window.scrollTo(0, 0);
 
+    const oldH = stepsEl.offsetHeight;
     showStepEl(toEl);
     step = name;
     renderStepper();
@@ -1298,20 +2283,39 @@
     const n = stepIndex(name) + 1;
     els.stepLive.textContent = `שלב ${n} מתוך 4: ${STEP_TITLES[name]}`;
 
-    const finishInstant = () => {
-      hideStepEl(fromEl);
-      toEl.classList.remove('is-animating', 'step-in-fwd', 'step-out-fwd', 'step-in-back', 'step-out-back');
+    const clearHeight = () => {
+      stepsEl.style.height = '';
+      stepsEl.style.overflow = '';
+      stepsEl.style.transition = '';
+      stepsEl.style.willChange = '';
+    };
+    const settle = () => {
       navLock = false;
       pendingFinish = null;
+      flipQueued = false;
+      rememberPanelTop();
     };
 
     navLock = true;
 
-    if (reduceMotion.matches) {
+    if (reduceMotion.matches || (opts && opts.instant)) {
       hideStepEl(fromEl);
+      const finishInstant = () => {
+        toEl.classList.remove('is-animating', 'step-in-fwd', 'step-out-fwd', 'step-in-back', 'step-out-back');
+        settle();
+      };
       pendingFinish = finishInstant;
-      setTimeout(() => { if (pendingFinish === finishInstant) finishInstant(); }, 250);
+      setTimeout(() => { if (pendingFinish === finishInstant) finishInstant(); }, 160);
       return;
+    }
+
+    const newH = toEl.offsetHeight;
+    if (Math.abs(newH - oldH) > 1) {
+      stepsEl.style.height = `${oldH}px`;
+      stepsEl.style.overflow = 'clip';
+      void stepsEl.offsetHeight;
+      stepsEl.style.transition = 'height var(--dur-step) var(--ease-out)';
+      stepsEl.style.height = `${newH}px`;
     }
 
     const inCls = forward ? 'step-in-fwd' : 'step-in-back';
@@ -1319,6 +2323,7 @@
     toEl.classList.add('is-animating', inCls);
     fromEl.hidden = false;
     fromEl.classList.add('is-animating', outCls);
+    revealStep(toEl);
 
     let done = false;
     const finish = () => {
@@ -1327,54 +2332,114 @@
       toEl.removeEventListener('animationend', onEnd);
       hideStepEl(fromEl);
       toEl.classList.remove('is-animating', inCls, outCls);
-      navLock = false;
-      pendingFinish = null;
+      clearHeight();
+      settle();
     };
     const onEnd = (e) => { if (e.target === toEl) finish(); };
     pendingFinish = finish;
     toEl.addEventListener('animationend', onEnd);
-    setTimeout(() => { if (pendingFinish === finish) finish(); }, 360);
+    setTimeout(() => { if (pendingFinish === finish) finish(); }, 420);
   }
 
+  let revealTimer = 0;
+  function revealStep(el) {
+    if (reduceMotion.matches) return;
+    clearTimeout(revealTimer);
+    document.querySelectorAll('.reveal-item').forEach((c) => {
+      c.classList.remove('reveal-item');
+      c.style.removeProperty('--i');
+    });
+    const items = Array.from(el.children)
+      .filter((c) => !c.hidden && getComputedStyle(c).display !== 'none')
+      .slice(0, 6);
+    items.forEach((c, i) => {
+      c.style.setProperty('--i', String(i));
+      c.classList.add('reveal-item');
+    });
+    revealTimer = setTimeout(() => {
+      items.forEach((c) => {
+        c.classList.remove('reveal-item');
+        c.style.removeProperty('--i');
+      });
+    }, 60 + 6 * 30 + 300);
+  }
+
+  let stepperKey = '';
+  let stepperIdx = -1;
   function renderStepper() {
     const i = stepIndex(step);
+    const moved = i !== stepperIdx;
     els.stepCount.textContent = `שלב ${i + 1} מתוך 4`;
-    els.stepSegs.textContent = '';
-    STEPS.forEach((name, idx) => {
-      const filled = idx <= i;
-      const current = idx === i;
-      const tap = !current && canReach(name) && !sending;
-      const node = document.createElement(tap ? 'button' : 'span');
-      node.className = 'step-seg' + (filled ? ' is-filled' : '');
-      if (tap) {
-        node.type = 'button';
-        node.setAttribute('aria-label', `עבור לשלב ${idx + 1}: ${STEP_TITLES[name]}`);
-        node.addEventListener('click', () => goStep(name, { user: true }));
+    const taps = STEPS.map((name, idx) => idx !== i && canReach(name) && !sending);
+    const key = `${i}|${taps.join(',')}`;
+    const nodes = Array.from(els.stepSegs.children);
+    if (key !== stepperKey || nodes.length !== STEPS.length) {
+      const was = nodes.map((n) => n.classList.contains('is-filled'));
+      const fresh = nodes.length !== STEPS.length;
+      els.stepSegs.textContent = '';
+      STEPS.forEach((name, idx) => {
+        const tap = taps[idx];
+        const node = document.createElement(tap ? 'button' : 'span');
+        const startFilled = fresh ? idx <= i : was[idx];
+        node.className = 'step-seg' + (startFilled ? ' is-filled' : '');
+        if (tap) {
+          node.type = 'button';
+          node.setAttribute('aria-label', `עבור לשלב ${idx + 1}: ${STEP_TITLES[name]}`);
+          node.addEventListener('click', () => goStep(name, { user: true }));
+        }
+        if (idx === i) node.setAttribute('aria-current', 'step');
+        const fill = document.createElement('span');
+        fill.className = 'step-seg-fill';
+        node.appendChild(fill);
+        els.stepSegs.appendChild(node);
+      });
+      if (!fresh) void els.stepSegs.offsetWidth;
+      if (!fresh && stepperIdx !== i && !reduceMotion.matches) {
+        const cur = els.stepSegs.children[i];
+        if (cur) cur.classList.add('is-pulse');
       }
-      if (current) node.setAttribute('aria-current', 'step');
-      const fill = document.createElement('span');
-      fill.className = 'step-seg-fill';
-      node.appendChild(fill);
-      els.stepSegs.appendChild(node);
+      stepperKey = key;
+    }
+    Array.from(els.stepSegs.children).forEach((node, idx) => {
+      node.classList.toggle('is-filled', idx <= i);
     });
+    stepperIdx = i;
 
     const who = currentName();
+    // Step 1 never shows the line (picking a card must not resize the panel); later steps keep its slot even when empty.
+    els.appScreen.classList.toggle('is-who', step === 'who');
     els.senderLine.textContent = '';
-    if (who) {
-      els.senderLine.hidden = false;
-      els.senderLine.appendChild(document.createTextNode(`שולח: ${who}`));
-      const sep = document.createTextNode(' · ');
-      els.senderLine.appendChild(sep);
+    els.senderLine.hidden = step === 'who';
+    els.senderLine.classList.toggle('is-empty', !who);
+    const label = document.createElement('span');
+    label.className = 'sender-name';
+    label.append('שולח: ');
+    if (!who) label.append('—');
+    else if (selectedMembers.length) {
+      selectedMembers.forEach((m) => {
+        const bdi = document.createElement('bdi');
+        bdi.textContent = m.name;
+        label.appendChild(bdi);
+      });
+    } else {
+      const bdi = document.createElement('bdi');
+      bdi.textContent = who;
+      label.appendChild(bdi);
+    }
+    els.senderLine.append(label);
+    if (who && step !== 'who') {
+      const sep = document.createElement('span');
+      sep.className = 'sender-sep';
+      sep.textContent = '·';
       const swap = document.createElement('button');
       swap.type = 'button';
       swap.className = 'link-btn';
       swap.textContent = 'החלף';
       swap.disabled = sending;
       swap.addEventListener('click', () => goStep('who'));
-      els.senderLine.appendChild(swap);
-    } else {
-      els.senderLine.hidden = true;
+      els.senderLine.append(sep, swap);
     }
+    if (moved) fitCards();
   }
 
   function nextLabel() {
@@ -1444,7 +2509,7 @@
     } else {
       submitLabel.appendChild(svgIcon('i-lock'));
       const he = document.createElement('span');
-      he.textContent = 'נעל בקפסולה';
+      he.textContent = sendAnyway ? 'שלח בכל זאת' : 'נעל בקפסולה';
       submitLabel.appendChild(he);
       Progress.paint(0);
     }
@@ -1499,7 +2564,13 @@
       els.reviewCard.appendChild(row);
     };
 
-    addRow('שם', currentName() || '—', 'who');
+    addRow('מופיעים', currentName() || '—', 'who');
+    if (!Draft.ok || sendAnyway) {
+      const warn = document.createElement('p');
+      warn.className = 'draft-warn';
+      warn.textContent = MSG.DRAFT_WARN;
+      els.reviewCard.appendChild(warn);
+    }
 
     let thumb = null;
     let mediaVal = 'אין מדיה · הוסף';
@@ -1520,8 +2591,9 @@
     addRow('מדיה', mediaVal, 'media', thumb);
 
     const msg = messageText();
-    const preview = msg ? (msg.length > 80 ? `${msg.slice(0, 80)}…` : msg) : 'בלי מסר · הוסף';
-    addRow('מסר', preview, 'say');
+    addRow('מסר', msg || 'בלי מסר · הוסף', 'say');
+    const lastVal = els.reviewCard.querySelector('.review-row:last-child .review-val');
+    if (lastVal && msg) lastVal.classList.add('is-clamp');
   }
 
   function hint(text) {
@@ -1586,6 +2658,8 @@
       if (fill) fill.style.transform = `scaleX(${v.toFixed(3)})`;
       const pct = els.submitBtn.querySelector('.pct');
       if (pct) pct.textContent = `${Math.round(v * 100)}%`;
+      if (els.loadingFill) els.loadingFill.style.transform = `scaleX(${v.toFixed(3)})`;
+      if (els.loadingPct) els.loadingPct.textContent = `${Math.round(v * 100)}%`;
     },
     set(v) {
       this.value = Math.max(this.value, Math.min(0.99, v));
@@ -1614,6 +2688,12 @@
       clearInterval(this.timer);
       this.timer = null;
       this.set(0.96);
+    },
+    complete() {
+      clearInterval(this.timer);
+      this.timer = null;
+      this.value = 1;
+      this.paint(1);
     }
   };
 
@@ -1665,21 +2745,215 @@
       e.returnValue = '';
     }
   });
+  window.addEventListener('pagehide', () => { flushDraft(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushDraft();
+  });
 
   let phraseTimer = null;
   function startPhrases() {
     let i = 0;
-    showMsg(els.formMsg, PHRASES[0], true);
+    if (els.loadingTipText) els.loadingTipText.textContent = PHRASES[0];
     clearInterval(phraseTimer);
     phraseTimer = setInterval(() => {
       i = (i + 1) % PHRASES.length;
-      els.formMsg.textContent = PHRASES[i];
-    }, 1800);
+      if (!els.loadingTipText) return;
+      els.loadingTipText.classList.remove('is-swap');
+      void els.loadingTipText.offsetWidth;
+      els.loadingTipText.textContent = PHRASES[i];
+      els.loadingTipText.classList.add('is-swap');
+    }, 2800);
   }
   function stopPhrases() {
     clearInterval(phraseTimer);
     phraseTimer = null;
-    hideMsg(els.formMsg);
+  }
+
+  function waitFrames(n) {
+    return new Promise((resolve) => {
+      const step = () => { if (n <= 0) resolve(); else { n -= 1; requestAnimationFrame(step); } };
+      requestAnimationFrame(step);
+    });
+  }
+
+  function shuffleMembers(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Loading art: the shared ArtLoop over LOADING_ART; shuffled order, sender never first.
+  const loadArt = ArtLoop({
+    a: els.loadingHeroA,
+    b: els.loadingHeroB,
+    config: LOADING_ART,
+    order: () => loadingOrder()
+  });
+
+  const recentFirst = [];
+  function loadingOrder() {
+    const tagged = new Set(selectedMembers.map((m) => m.id));
+    const order = shuffleMembers(Stage.readyList().filter((m) => m && m.photo));
+    const free = (m) => !recentFirst.includes(m.id) && !tagged.has(m.id);
+    let pick = order.findIndex(free);
+    if (pick < 0) pick = order.findIndex((m) => !tagged.has(m.id));
+    if (pick > 0) [order[0], order[pick]] = [order[pick], order[0]];
+    if (order.length) {
+      recentFirst.unshift(order[0].id);
+      recentFirst.length = Math.min(recentFirst.length, 2);
+    }
+    return order;
+  }
+
+  const OVERLAYS = () => [els.loadingScreen, els.passedScreen, els.outcomeScreen];
+  function openOverlay() {
+    return OVERLAYS().find((el) => el && !el.hidden) || null;
+  }
+
+  const Overlay = (() => {
+    const tokens = new WeakMap();
+    function bump(el) {
+      const t = (tokens.get(el) || 0) + 1;
+      tokens.set(el, t);
+      return t;
+    }
+    function fade(el, to, ms) {
+      const t = bump(el);
+      const dur = reduceMotion.matches ? 150 : ms;
+      return new Promise((resolve) => {
+        el.style.willChange = 'opacity';
+        el.style.transition = 'none';
+        if (to === 1) {
+          el.hidden = false;
+          el.style.opacity = '0';
+        }
+        void el.offsetWidth;
+        el.style.transition = `opacity ${dur}ms var(--ease-out)`;
+        el.style.opacity = String(to);
+        let ended = false;
+        const end = () => {
+          if (ended) return;
+          ended = true;
+          el.removeEventListener('transitionend', onEnd);
+          if (tokens.get(el) !== t) { resolve(false); return; }
+          el.style.transition = '';
+          el.style.willChange = '';
+          el.style.opacity = '';
+          if (to === 0) el.hidden = true;
+          resolve(true);
+        };
+        const onEnd = (e) => { if (e.target === el && e.propertyName === 'opacity') end(); };
+        el.addEventListener('transitionend', onEnd);
+        setTimeout(end, dur + 80);
+      });
+    }
+    function others(el) {
+      return OVERLAYS().some((o) => o && o !== el && !o.hidden);
+    }
+    return {
+      async show(el) {
+        if (!el.hidden && !el.style.opacity) { bump(el); els.body.classList.add('has-overlay'); return true; }
+        const ok = await fade(el, 1, 320);
+        if (ok) els.body.classList.add('has-overlay');
+        return ok;
+      },
+      async hide(el) {
+        if (el.hidden) return true;
+        if (!others(el)) {
+          els.body.classList.remove('has-overlay');
+          if (!els.appScreen.hidden) restartAnim(els.appScreen, 'slide-in');
+        }
+        return fade(el, 0, 240);
+      },
+      async swap(a, b) {
+        b.style.zIndex = '65';
+        const ok = await fade(b, 1, 320);
+        b.style.zIndex = '';
+        if (ok && a && a !== b) {
+          bump(a);
+          a.hidden = true;
+          a.style.opacity = '';
+          a.style.transition = '';
+          a.style.willChange = '';
+        }
+        if (ok) els.body.classList.add('has-overlay');
+        return ok;
+      },
+      now(el) {
+        bump(el);
+        el.hidden = true;
+        el.style.opacity = '';
+        el.style.transition = '';
+        el.style.willChange = '';
+        el.style.zIndex = '';
+      }
+    };
+  })();
+
+  function resetLoadingContent() {
+    loadArt.stop();
+    const stack = els.loadingScreen.querySelector('.loading-stack');
+    if (stack) stack.classList.remove('is-leaving');
+  }
+
+  async function fadeLoadingContent() {
+    const stack = els.loadingScreen.querySelector('.loading-stack');
+    if (!stack || els.loadingScreen.hidden) return;
+    stack.classList.add('is-leaving');
+    await sleep(reduceMotion.matches ? 1 : 200);
+  }
+
+  function showLoading() {
+    resetLoadingContent();
+    if (loadArt.prepare()) {
+      els.loadingArt.hidden = false;
+      els.loadingMark.hidden = true;
+      loadArt.play();
+    } else {
+      els.loadingArt.hidden = true;
+      els.loadingMark.hidden = false;
+    }
+    const cur = openOverlay();
+    if (cur && cur !== els.loadingScreen) return Overlay.swap(cur, els.loadingScreen).then((ok) => {
+      if (ok) cur.classList.remove('is-entering');
+      return ok;
+    });
+    return Overlay.show(els.loadingScreen);
+  }
+
+  async function presentOverlay(el) {
+    el.classList.remove('is-entering');
+    const cur = openOverlay();
+    let ok;
+    if (cur && cur !== el) {
+      if (cur === els.loadingScreen) await fadeLoadingContent();
+      ok = await Overlay.swap(cur, el);
+      if (ok) {
+        cur.classList.remove('is-entering');
+        if (cur === els.loadingScreen) resetLoadingContent();
+      }
+    } else {
+      ok = await Overlay.show(el);
+    }
+    if (ok) {
+      void el.offsetWidth;
+      el.classList.add('is-entering');
+    }
+    return ok;
+  }
+
+  async function closeOverlays(route) {
+    const cur = openOverlay();
+    if (route) route();
+    if (cur) {
+      await Overlay.hide(cur);
+      cur.classList.remove('is-entering');
+    }
+    resetLoadingContent();
+    els.outcomeThumb.textContent = '';
   }
 
   /* ================= Upload ================= */
@@ -1697,33 +2971,56 @@
     });
   }
 
-  async function postUpload(a) {
+  const jitter = (ms) => Math.round(ms * (0.75 + Math.random() * 0.5));
+
+  function statusUrl(a) {
+    return apiUrl({
+      action: 'status',
+      id: a.id,
+      code: pass,
+      note: a.hasNote ? '1' : '0',
+      media: a.hasMedia ? '1' : '0'
+    });
+  }
+
+  async function readStatus(a) {
+    try {
+      return await fetchJson(statusUrl(a), GET_OPTS, CFG.STATUS_TIMEOUT_MS || 10000);
+    } catch {
+      return null;
+    }
+  }
+
+  async function encodeBody(a) {
+    if (encodedBody) return encodedBody;
     const small = {
       passcode: pass,
       uploadId: a.id,
       senderName: a.name,
-      message: a.message
+      message: a.message,
+      memberIds: a.memberIds || [],
+      customName: a.customName || ''
     };
-    let body;
     if (a.media) {
       small.fileName = a.media.name;
       small.mimeType = a.media.type;
       let b64 = await readBase64(a.media.file, (r) => Progress.encoding(r));
-      // String join instead of JSON.stringify on the big Base64 string (memory on older iPhones)
-      body = JSON.stringify(small).slice(0, -1) + ',"fileData":"' + b64 + '"}';
+      encodedBody = JSON.stringify(small).slice(0, -1) + ',"fileData":"' + b64 + '"}';
       b64 = null;
     } else {
-      body = JSON.stringify(small);
+      encodedBody = JSON.stringify(small);
     }
+    return encodedBody;
+  }
 
-    Progress.startUpload(a.media ? a.media.file.size : 0);
+  async function postOnce(a) {
+    const body = await encodeBody(a);
     const timeout = a.media && a.media.kind === 'video'
       ? (CFG.UPLOAD_TIMEOUT_VIDEO_MS || 150000)
       : (CFG.UPLOAD_TIMEOUT_IMAGE_MS || 45000);
-
-    let res = null;
+    Progress.startUpload(a.media ? a.media.file.size : 0);
     try {
-      res = await fetchJson(apiUrl({ code: pass }), {
+      return await fetchJson(apiUrl({ code: pass }), {
         method: 'POST',
         body,
         credentials: 'omit',
@@ -1731,45 +3028,78 @@
         redirect: 'follow'
       }, timeout);
     } catch {
-      res = null;
+      return null;
     }
-    body = null;
+  }
 
-    if (res && res.ok === true) return { type: 'passed', dup: Boolean(res.dup) };
-    if (res && res.code && res.code !== 'PENDING') return { type: 'code', code: res.code };
-    if (!res && !navigator.onLine) return { type: 'failed', reason: 'NETWORK' };
+  async function postUpload(a) {
+    const waits = [3000, 6000, 10000, 15000];
+    let timedOut = false;
+    for (let i = 0; i <= waits.length; i++) {
+      const res = await postOnce(a);
+      if (res && res.ok === true) return { type: 'passed', dup: Boolean(res.dup) };
+      if (res && res.code && res.code !== 'PENDING' && res.code !== 'SLOW_DOWN') {
+        return { type: 'code', code: res.code };
+      }
+      if (!res && !navigator.onLine) return { type: 'failed', reason: 'NETWORK' };
+      if (!res) timedOut = true;
 
+      const st = await readStatus(a);
+      if (st && st.ok === true && st.code === 'SAVED') return { type: 'passed' };
+      if (st && (st.code === 'BAD_PASS' || st.code === 'LOCKED')) return { type: 'code', code: st.code };
+      if (st && st.code === 'PENDING') {
+        Progress.verifying();
+        return pollStatus(a);
+      }
+      if (i === waits.length) break;
+      await sleep(jitter(waits[i]));
+    }
     Progress.verifying();
-    return pollStatus(a);
+    const polled = await pollStatus(a);
+    if (polled.type === 'failed' && timedOut) return { type: 'saving' };
+    return polled;
+  }
+
+  async function resumeSend(a) {
+    Progress.verifying();
+    let st = await readStatus(a);
+    if (st && st.code === 'SLOW_DOWN') {
+      await sleep(jitter(4000));
+      st = await readStatus(a);
+    }
+    if (st && (st.code === 'BAD_PASS' || st.code === 'LOCKED')) return { type: 'code', code: st.code };
+    if (st && st.ok === true && st.code === 'SAVED') return { type: 'passed' };
+    if (st && st.code === 'PENDING') return pollStatus(a);
+    if (a.hasMedia && !(a.media && a.media.file)) return { type: 'reattach' };
+    return postUpload(a);
   }
 
   // Confirms by uploadId: only SAVED counts as MISSION PASSED
   async function pollStatus(a) {
-    const delays = [2000, 2000, 2000, 2000, 4000, 4000, 4000, 4000, 4000];
+    const delays = [3000];
+    let waited = 3000;
+    while (waited < 150000) {
+      const d = 5000 + Math.floor(Math.random() * 3000);
+      delays.push(d);
+      waited += d;
+    }
     let unknown = 0;
     let netFail = 0;
     let sawPending = false;
 
     for (const d of delays) {
-      await sleep(d);
-      let res;
-      try {
-        res = await fetchJson(apiUrl({
-          action: 'status',
-          id: a.id,
-          code: pass,
-          note: a.hasNote ? '1' : '0',
-          media: a.hasMedia ? '1' : '0'
-        }), GET_OPTS, CFG.STATUS_TIMEOUT_MS || 10000);
-      } catch {
+      await sleep(jitter(d));
+      const res = await readStatus(a);
+      if (!res) {
         netFail++;
-        if (!navigator.onLine || netFail >= 2) return { type: 'failed', reason: 'NETWORK' };
+        if (!navigator.onLine || netFail >= 3) return { type: 'failed', reason: 'NETWORK' };
         continue;
       }
       netFail = 0;
-      if (!res || typeof res !== 'object') { unknown++; continue; }
+      if (typeof res !== 'object') { unknown++; continue; }
       if (res.ok !== true) {
         if (res.code === 'BAD_PASS' || res.code === 'LOCKED') return { type: 'code', code: res.code };
+        if (res.code === 'SLOW_DOWN') { await sleep(jitter(5000)); continue; }
         continue;
       }
       if (res.code === 'SAVED') return { type: 'passed' };
@@ -1780,34 +3110,55 @@
     return sawPending ? { type: 'saving' } : { type: 'failed', reason: 'UNKNOWN' };
   }
 
-  async function runSend(task, attempt) {
-    if (sending) return;
-    sending = true;
+  async function runSend(task, attempt, opts) {
+    const owned = Boolean(opts && opts.owned);
+    if (!owned) {
+      if (sending) return;
+      sending = true;
+    }
     const token = ++sendToken;
-    hideOverlays();
-    lockForm(true);
     Progress.reset();
+    startPhrases();
+    const shown = showLoading();
+    lockForm(true);
+    Stage.pause(true);
     renderSubmit();
     feedback('lock');
-    flashScene();
     Wake.acquire();
-    startPhrases();
+    const tagged = (attempt && attempt.members) || selectedMembers;
+    tagged.forEach((sender) => {
+      if (sender && sender.photo && !Stage.isReady(sender)) Stage.prime(sender);
+    });
+    await shown;
+    await waitFrames(2);
 
+    const shownAt = performance.now();
     let outcome;
     try {
       outcome = await task();
     } catch {
       outcome = { type: 'failed', reason: 'NETWORK' };
-    } finally {
-      sending = false;
-      Wake.release();
-      stopPhrases();
-      lockForm(false);
     }
-    if (token !== sendToken) return;
+    const left = 1200 - (performance.now() - shownAt);
+    if (left > 0) await sleep(left);
+    if (outcome && outcome.type === 'passed') {
+      Progress.complete();
+      await sleep(reduceMotion.matches ? 250 : 260 + 250);
+    }
+    sending = false;
+    encodedBody = null;
+    Wake.release();
+    lockForm(false);
+    Stage.pause(false);
+    if (token !== sendToken) {
+      stopPhrases();
+      hideOverlaysNow();
+      return;
+    }
+    await handleOutcome(outcome || { type: 'failed', reason: 'NETWORK' }, attempt);
+    stopPhrases();
     Progress.reset();
     renderSubmit();
-    handleOutcome(outcome, attempt);
   }
 
   function blocked(kind) {
@@ -1815,7 +3166,23 @@
     hint(kind === 'name' ? MSG.NEED_NAME : MSG.NEED_CONTENT);
   }
 
-  function submitUpload() {
+  function buildAttempt() {
+    const name = currentName();
+    const message = els.messageInput.value.trim();
+    return {
+      id: uploadId,
+      name,
+      message,
+      media,
+      memberIds: sortedIds(),
+      customName: customName(),
+      hasNote: Boolean(message),
+      hasMedia: Boolean(media),
+      members: selectedMembers.slice()
+    };
+  }
+
+  async function submitUpload() {
     if (sending) return;
     const name = currentName();
     const message = els.messageInput.value.trim();
@@ -1823,28 +3190,38 @@
     if (!media && !message) { blocked('content'); return; }
     if (!pass) { setScreen('gate'); return; }
 
+    sending = true;
+    renderSubmit();
     finalizeUndo();
     try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch {}
     if (!uploadId) uploadId = newUploadId();
-    store.set(STORE_KEYS.NAME, name);
+    persistPeople();
 
-    const attempt = {
-      id: uploadId,
-      name,
-      message,
-      media,
-      hasNote: Boolean(message),
-      hasMedia: Boolean(media),
-      member: selectedMember || findMember(name)
-    };
+    const attempt = buildAttempt();
     lastAttempt = attempt;
-    runSend(() => postUpload(attempt), attempt);
+
+    if (!sendAnyway) {
+      try {
+        if (!Draft.ok) throw new Error('idb');
+        await Draft.save(draftRecord({ inFlight: true, uploadId: uploadId }));
+      } catch {
+        sending = false;
+        sendAnyway = true;
+        renderSubmit();
+        hint(MSG.DRAFT_FAIL);
+        return;
+      }
+    } else {
+      flushDraft({ inFlight: true, uploadId: uploadId });
+    }
+
+    runSend(() => postUpload(attempt), attempt, { owned: true });
   }
 
   function checkAgain() {
     const a = lastAttempt;
     if (!a || sending) return;
-    runSend(() => { Progress.verifying(); return pollStatus(a); }, a);
+    runSend(() => resumeSend(a), a);
   }
 
   els.submitBtn.addEventListener('click', submitUpload);
@@ -1864,51 +3241,65 @@
   });
 
   /* ================= Outcomes ================= */
-  function hideOverlays() {
-    els.passedScreen.hidden = true;
-    els.outcomeScreen.hidden = true;
+  function hideOverlaysNow() {
+    OVERLAYS().forEach((el) => {
+      if (!el) return;
+      Overlay.now(el);
+      el.classList.remove('is-entering');
+    });
+    resetLoadingContent();
     els.outcomeThumb.textContent = '';
-    els.body.classList.remove('has-overlay', 'cinema');
+    els.body.classList.remove('has-overlay');
   }
 
-  function handleOutcome(o, a) {
-    if (o.type === 'passed') { onPassed(a); return; }
-    if (o.type === 'saving') { showOutcome('saving', MSG.SAVING, a); return; }
+  async function handleOutcome(o, a) {
+    if (o.type === 'passed') { await onPassed(a); return; }
+    if (o.type === 'saving') { await showOutcome('saving', MSG.SAVING, a); return; }
+    if (o.type === 'reattach') {
+      uploadId = null;
+      flushDraft({ inFlight: false, uploadId: null, blob: null });
+      await closeOverlays(() => goStep('media', { instant: true }));
+      hint(MSG.REATTACH);
+      return;
+    }
     if (o.type === 'code') {
       switch (o.code) {
         case 'BAD_PASS':
           pass = '';
           store.del(STORE_KEYS.PASS);
           els.gateInput.value = '';
-          setScreen('gate');
+          await closeOverlays(() => setScreen('gate'));
           showMsg(els.gateMsg, MSG.PASS_CHANGED);
           feedback('error');
           return;
         case 'LOCKED':
-          setScreen('gate');
+          await closeOverlays(() => setScreen('gate'));
           showMsg(els.gateMsg, MSG.LOCKED);
           feedback('error');
           return;
         case 'TOO_BIG':
         case 'BAD_TYPE':
         case 'FULL':
-          goStep('media');
+          await closeOverlays(() => goStep('media', { instant: true }));
           rejectMedia(MSG[o.code]);
           return;
         case 'EMPTY':
-          goStep('say');
+          await closeOverlays(() => goStep('say', { instant: true }));
           showMsg(els.formMsg, MSG.EMPTY);
           feedback('error');
           return;
+        case 'SLOW_DOWN':
+          await showOutcome('saving', MSG.SAVING, a);
+          return;
         default:
-          showOutcome('failed', MSG[o.code] || MSG.SERVER, a);
+          await showOutcome('failed', MSG[o.code] || MSG.SERVER, a);
           return;
       }
     }
-    showOutcome('failed', MSG.NO_NET_SEND, a);
+    await showOutcome('failed', MSG.NO_NET_SEND, a);
   }
 
-  function showOutcome(mode, text, a) {
+  async function showOutcome(mode, text, a) {
     els.outcomeScreen.dataset.mode = mode;
     els.outcomeTitle.textContent = mode === 'saving' ? 'Still Saving' : 'Mission Failed';
     els.outcomeText.textContent = text;
@@ -1920,22 +3311,48 @@
     } else {
       els.outcomeThumb.hidden = true;
     }
-    els.body.classList.add('has-overlay');
-    els.outcomeScreen.hidden = false;
+    await presentOverlay(els.outcomeScreen);
     if (mode === 'failed') feedback('error');
     try { els.outcomeAction.focus({ preventScroll: true }); } catch {}
   }
 
   els.outcomeAction.addEventListener('click', () => {
-    if (els.outcomeScreen.dataset.mode === 'saving') checkAgain();
-    else submitUpload();
+    checkAgain();
   });
-  els.outcomeBack.addEventListener('click', () => {
-    hideOverlays();
-    goStep('review');
-  });
+  async function backToForm() {
+    await closeOverlays(() => goStep('review', { instant: true }));
+  }
+  els.outcomeBack.addEventListener('click', backToForm);
+  function togglePreviewPlay() {
+    const v = els.previewMedia.querySelector('video');
+    if (!v) return;
+    if (v.paused) v.play().then(() => setPreviewPlaying(true)).catch(() => {});
+    else { v.pause(); setPreviewPlaying(false); }
+  }
+  if (els.previewPlay) {
+    els.previewPlay.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      togglePreviewPlay();
+    });
+  }
+  const attachThumb = document.querySelector('.attach-thumb');
+  if (attachThumb) {
+    attachThumb.addEventListener('click', () => {
+      if (media && media.kind === 'video') togglePreviewPlay();
+    });
+  }
 
-  function onPassed(a) {
+  function renderPassedStars() {
+    if (!els.passedStars) return;
+    els.passedStars.textContent = '';
+    for (let i = 0; i < 5; i++) {
+      const star = svgIcon('i-star', i === 4 ? 'is-new' : '');
+      els.passedStars.appendChild(star);
+    }
+  }
+
+  async function onPassed(a) {
     uploadCount += 1;
     store.set(STORE_KEYS.COUNT, uploadCount);
     renderStars(true);
@@ -1943,6 +3360,8 @@
     clearMediaHard();
     els.messageInput.value = '';
     uploadId = null;
+    sendAnyway = false;
+    Draft.clear();
     refresh();
 
     const isVideo = Boolean(a.media && a.media.kind === 'video');
@@ -1958,43 +3377,66 @@
       what = 'ההודעה';
       verb = 'ננעלה';
     }
-    els.passedSummary.textContent = `${what} של ${a.name} ${verb} בקפסולה. נתראה בדצמבר 2041.`;
+    els.passedSummary.textContent = '';
+    const line1 = document.createElement('span');
+    line1.className = 'passed-line passed-line-main';
+    const names = (a.members && a.members.length) ? a.members.map((m) => m.name) : [a.name];
+    names.forEach((n, i) => {
+      if (i) line1.append(', ');
+      const who = document.createElement('bdi');
+      who.textContent = n;
+      line1.appendChild(who);
+    });
+    line1.prepend(`${what} של `);
+    line1.append(` ${verb} בקפסולה.`);
+    const line2 = document.createElement('span');
+    line2.className = 'passed-line';
+    line2.textContent = 'נתראה בדצמבר 2041.';
+    els.passedSummary.append(line1, line2);
 
-    const member = a.member;
-    if (member && Stage.isReady(member)) {
+    const tagged = (a.members && a.members.length) ? a.members : selectedMembers;
+    const member = tagged.find((m) => m && m.photo && Stage.isReady(m)) || null;
+    if (member && member.photo && Stage.isReady(member)) {
       els.passedHero.src = member.photo;
-      els.passedHero.hidden = false;
+      els.passedHeroBox.hidden = false;
+      els.passedStars.hidden = true;
+      els.passedScreen.classList.remove('no-art');
     } else {
-      els.passedHero.hidden = true;
+      els.passedHeroBox.hidden = true;
       els.passedHero.removeAttribute('src');
+      renderPassedStars();
+      els.passedStars.hidden = false;
+      els.passedScreen.classList.add('no-art');
     }
 
-    els.body.classList.add('has-overlay', 'cinema');
-    els.passedScreen.hidden = false;
-    flashScene();
+    await presentOverlay(els.passedScreen);
     feedback('fanfare');
     try { els.anotherBtn.focus({ preventScroll: true }); } catch {}
   }
 
-  function goAnother() {
-    hideOverlays();
+  async function goAnother() {
+    if (els.passedScreen.hidden) return;
     returnTo = null;
-    goStep('media');
+    Draft.clear();
+    await closeOverlays(() => goStep('media', { instant: true }));
   }
 
-  function goPassPhone() {
-    hideOverlays();
+  async function goPassPhone() {
+    if (els.passedScreen.hidden) return;
     returnTo = null;
-    selectedMember = null;
+    selectedMembers = [];
     els.nameInput.value = '';
-    els.nameInput.placeholder = 'חיפוש שם...';
+    resetNamePlaceholder();
+    syncNameRow();
     store.del(STORE_KEYS.NAME);
+    store.del(STORE_KEYS.IDS);
+    Draft.clear();
     uploadCount = 0;
     store.set(STORE_KEYS.COUNT, 0);
     renderStars(false);
     highlightChips();
     onNameChanged();
-    goStep('who');
+    await closeOverlays(() => goStep('who', { instant: true }));
   }
 
   els.anotherBtn.addEventListener('click', goAnother);
@@ -2010,8 +3452,7 @@
       return;
     }
     if (!els.outcomeScreen.hidden) {
-      hideOverlays();
-      goStep('review');
+      backToForm();
       armGuard();
       return;
     }
@@ -2022,8 +3463,40 @@
 
   /* ================= Typing mode (sticky bar vs. keyboard) ================= */
   const TYPING_SEL = '#nameInput, #messageInput';
+  let panelFrozen = false;
+
+  function freezePanel() {
+    const shell = document.querySelector('.shell');
+    const panel = els.appScreen;
+    if (!shell || !panel || panel.hidden || panelFrozen) return;
+    const panelTop = panel.getBoundingClientRect().top;
+    const shellTop = shell.getBoundingClientRect().top;
+    const padTop = parseFloat(getComputedStyle(shell).paddingTop) || 0;
+    shell.style.justifyContent = 'flex-start';
+    panel.style.marginTop = `${Math.max(0, panelTop - shellTop - padTop)}px`;
+    panel.style.marginBottom = '0';
+    panelFrozen = true;
+  }
+
+  function unfreezePanel() {
+    const shell = document.querySelector('.shell');
+    const panel = els.appScreen;
+    if (!panelFrozen) return;
+    rememberPanelTop();
+    if (shell) shell.style.justifyContent = '';
+    if (panel) {
+      panel.style.marginTop = '';
+      panel.style.marginBottom = '';
+    }
+    panelFrozen = false;
+    flipPanel();
+  }
+
   document.addEventListener('focusin', (e) => {
-    if (e.target.matches && e.target.matches(TYPING_SEL)) els.body.classList.add('is-typing');
+    if (e.target.matches && e.target.matches(TYPING_SEL)) {
+      freezePanel();
+      els.body.classList.add('is-typing');
+    }
   });
   document.addEventListener('focusout', (e) => {
     if (!(e.target.matches && e.target.matches(TYPING_SEL))) return;
@@ -2031,6 +3504,7 @@
       const a = document.activeElement;
       if (!(a && a.matches && a.matches(TYPING_SEL))) {
         els.body.classList.remove('is-typing');
+        unfreezePanel();
         checkOrientation();
       }
     }, 80);
@@ -2052,22 +3526,115 @@
   }
   window.addEventListener('resize', checkOrientation);
 
+  function restorePeople() {
+    let raw = store.get(STORE_KEYS.IDS);
+    if (!raw) {
+      const savedName = store.get(STORE_KEYS.NAME);
+      if (!savedName) return false;
+      const member = findMember(savedName);
+      if (member) store.set(STORE_KEYS.IDS, JSON.stringify([member.id]));
+      else store.set(STORE_KEYS.IDS, JSON.stringify({ custom: savedName }));
+      store.del(STORE_KEYS.NAME);
+      raw = store.get(STORE_KEYS.IDS);
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        selectedMembers = parsed.map((id) => ROSTER.find((m) => m.id === id)).filter(Boolean);
+        selectedMembers.sort((a, b) => rosterIndex(a.id) - rosterIndex(b.id));
+        els.nameInput.value = '';
+      } else if (parsed && parsed.custom) {
+        selectedMembers = [];
+        els.nameInput.value = String(parsed.custom);
+      }
+    } catch {}
+    highlightChips();
+    return Boolean(currentName());
+  }
+
+  function restoreMedia(draft) {
+    if (!draft || !draft.blob || !draft.meta) return;
+    const file = draft.blob instanceof Blob
+      ? (draft.blob instanceof File ? draft.blob : new File([draft.blob], draft.meta.name || 'media', { type: draft.meta.type || draft.blob.type }))
+      : null;
+    if (!file) return;
+    if (media && media.url) URL.revokeObjectURL(media.url);
+    media = {
+      file,
+      kind: draft.meta.kind || (String(file.type).startsWith('video/') ? 'video' : 'image'),
+      type: draft.meta.type || file.type,
+      name: draft.meta.name || file.name,
+      origSize: draft.meta.size || file.size,
+      url: URL.createObjectURL(file)
+    };
+    renderPreview(false);
+  }
+
+  function applyDraftPeople(draft) {
+    if (!draft) return;
+    if (Array.isArray(draft.memberIds) && draft.memberIds.length) {
+      selectedMembers = draft.memberIds.map((id) => ROSTER.find((m) => m.id === id)).filter(Boolean);
+      selectedMembers.sort((a, b) => rosterIndex(a.id) - rosterIndex(b.id));
+      els.nameInput.value = '';
+    } else if (draft.customName) {
+      selectedMembers = [];
+      els.nameInput.value = draft.customName;
+    }
+    highlightChips();
+  }
+
+  function attemptFromDraft(draft) {
+    return {
+      id: draft.uploadId,
+      name: currentName(),
+      message: draft.message || '',
+      media,
+      memberIds: Array.isArray(draft.memberIds) ? draft.memberIds.slice() : [],
+      customName: draft.customName || '',
+      hasNote: String(draft.parts || '').indexOf('n') >= 0,
+      hasMedia: String(draft.parts || '').indexOf('m') >= 0,
+      members: selectedMembers.slice()
+    };
+  }
+
   /* ================= Boot ================= */
   els.hudLabel.textContent = CFG.HUD_LABEL || 'Vice Capsule';
   renderStars(false);
   renderChips();
-
-  const savedName = store.get(STORE_KEYS.NAME);
-  if (savedName) {
-    selectedMember = findMember(savedName);
-    els.nameInput.value = selectedMember ? selectedMember.name : savedName;
-    highlightChips();
-  }
+  restorePeople();
 
   refresh();
-  applyStep(savedName ? 'media' : 'who');
+  applyStep(currentName() ? 'media' : 'who');
   booted = true;
   setScreen(pass ? 'app' : 'gate');
+  watchLayout();
+  requestAnimationFrame(() => document.body.classList.add('stage-anim'));
   checkOrientation();
   Stage.init();
+  syncNameRow();
+
+  Draft.probe().then(async () => {
+    const draft = await Draft.load();
+    if (!draft) {
+      if (!Draft.ok) sendAnyway = true;
+      return;
+    }
+    applyDraftPeople(draft);
+    if (draft.message) els.messageInput.value = draft.message;
+    restoreMedia(draft);
+    if (draft.uploadId) uploadId = draft.uploadId;
+    persistPeople();
+    refresh();
+    syncNameRow();
+
+    if (draft.inFlight && draft.uploadId) {
+      const attempt = attemptFromDraft(draft);
+      lastAttempt = attempt;
+      if (pass) runSend(() => resumeSend(attempt), attempt);
+      else pendingResume = attempt;
+      return;
+    }
+    if (draft.blob || draft.message) applyStep('review');
+    else if (currentName()) applyStep('media');
+  });
 })();
