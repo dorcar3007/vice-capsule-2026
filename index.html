@@ -24,7 +24,7 @@
   <link rel="preload" href="assets/fonts/secular-one-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/heebo-hebrew-500-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/heebo-hebrew-800-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="style.css?v=18" />
+  <link rel="stylesheet" href="style.css?v=19" />
 </head>
 <body class="screen-gate">
   <!-- ======= אייקונים (stroke SVG) ======= -->
@@ -143,27 +143,27 @@
             <button type="button" id="discardBatchBtn" class="btn btn-ghost" hidden>בטל שליחה לא גמורה</button>
 
             <div id="mediaTiles" class="tiles">
-              <button type="button" class="tile" id="shotBtn" data-sfx="tap">
+              <label class="tile" data-sfx="tap">
+                <input id="photoInput" class="file-input" type="file" accept="image/*" capture="environment" />
                 <svg class="icon icon-lg"><use href="#i-camera" /></svg>
                 <span class="tile-label">צלם</span>
-              </button>
-              <button type="button" class="tile" id="selfieBtn" data-sfx="tap">
+              </label>
+              <label class="tile" data-sfx="tap">
+                <input id="selfieInput" class="file-input" type="file" accept="image/*" capture="user" />
                 <svg class="icon icon-lg"><use href="#i-camera" /></svg>
                 <span class="tile-label">סלפי</span>
-              </button>
-              <button type="button" class="tile" id="videoBtn" data-sfx="tap">
+              </label>
+              <label class="tile" data-sfx="tap">
+                <input id="videoInput" class="file-input" type="file" accept="video/*" capture="environment" />
                 <svg class="icon icon-lg"><use href="#i-video" /></svg>
                 <span class="tile-label">סרטון</span>
-              </button>
+              </label>
               <label class="tile" data-sfx="tap">
-                <input id="galleryInput" class="file-input" type="file" accept="image/*,video/*" />
+                <input id="galleryInput" class="file-input" type="file" accept="image/*,video/*" multiple />
                 <svg class="icon icon-lg"><use href="#i-gallery" /></svg>
                 <span class="tile-label">גלריה</span>
               </label>
             </div>
-            <input id="photoInput" class="file-input file-input-fallback" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" />
-            <input id="selfieInput" class="file-input file-input-fallback" type="file" accept="image/*" capture="user" tabindex="-1" aria-hidden="true" />
-            <input id="videoInput" class="file-input file-input-fallback" type="file" accept="video/*" capture="environment" tabindex="-1" aria-hidden="true" />
           </section>
 
           <section id="objSay" class="step" data-step="say" hidden inert>
@@ -260,21 +260,6 @@
     </div>
   </div>
 
-  <!-- ======= מצלמה באפליקציה ======= -->
-  <div id="cameraLayer" class="overlay camera" role="dialog" aria-modal="true" aria-labelledby="cameraTitle" hidden>
-    <div class="camera-stack">
-      <p id="cameraTitle" class="camera-title">מצלמה</p>
-      <video id="cameraPreview" class="camera-preview" playsinline muted autoplay></video>
-      <p id="cameraTimer" class="camera-timer" dir="ltr" hidden>0:00</p>
-      <p id="cameraMsg" class="msg" hidden></p>
-      <div class="camera-actions">
-        <button type="button" id="cameraFlip" class="btn btn-neutral">החלף מצלמה</button>
-        <button type="button" id="cameraShutter" class="btn btn-primary btn-xl">צלם</button>
-        <button type="button" id="cameraCancel" class="btn btn-ghost">ביטול</button>
-      </div>
-    </div>
-  </div>
-
   <div id="enlargeLayer" class="overlay enlarge" hidden>
     <button type="button" id="enlargeClose" class="btn btn-ghost">סגור</button>
     <div id="enlargeHost" class="enlarge-host"></div>
@@ -290,7 +275,7 @@
     <p>סובב את הטלפון לעמידה</p>
   </div>
 
-  <script src="roster.js?v=18"></script>
-  <script src="app.js?v=18"></script>
+  <script src="roster.js?v=19"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

@@ -91,23 +91,12 @@
     selfieInput: $('selfieInput'),
     videoInput: $('videoInput'),
     galleryInput: $('galleryInput'),
-    shotBtn: $('shotBtn'),
-    selfieBtn: $('selfieBtn'),
-    videoBtn: $('videoBtn'),
     preview: $('preview'),
     previewCount: $('previewCount'),
     mediaStrip: $('mediaStrip'),
     discardBatchBtn: $('discardBatchBtn'),
     undoBar: $('undoBar'),
     undoBtn: $('undoBtn'),
-    cameraLayer: $('cameraLayer'),
-    cameraTitle: $('cameraTitle'),
-    cameraPreview: $('cameraPreview'),
-    cameraTimer: $('cameraTimer'),
-    cameraMsg: $('cameraMsg'),
-    cameraFlip: $('cameraFlip'),
-    cameraShutter: $('cameraShutter'),
-    cameraCancel: $('cameraCancel'),
     enlargeLayer: $('enlargeLayer'),
     enlargeClose: $('enlargeClose'),
     enlargeHost: $('enlargeHost'),
@@ -2062,8 +2051,11 @@
     els.mediaTiles.classList.toggle('is-compact', hasMedia());
     if (els.discardBatchBtn) els.discardBatchBtn.hidden = !payloadLocked();
     const freeze = payloadLocked() || sending;
-    [els.shotBtn, els.selfieBtn, els.videoBtn].forEach((btn) => { if (btn) btn.disabled = freeze && replaceIndex < 0; });
-    if (els.galleryInput) els.galleryInput.disabled = freeze && replaceIndex < 0;
+    const lockTiles = freeze && replaceIndex < 0;
+    [els.photoInput, els.selfieInput, els.videoInput, els.galleryInput].forEach((input) => {
+      if (input) input.disabled = lockTiles;
+    });
+    if (els.mediaTiles) els.mediaTiles.querySelectorAll('.tile').forEach((t) => t.classList.toggle('is-disabled', lockTiles));
     if (els.messageInput) els.messageInput.readOnly = payloadLocked();
   }
 
@@ -2219,10 +2211,6 @@
     if (!file || sending) return false;
     const fromGallery = Boolean(opts && opts.gallery);
     if (payloadLocked() && replaceIndex < 0) { hint(MSG.DISCARD); return false; }
-    if (!batchReady && mediaList.length >= 1 && replaceIndex < 0) {
-      rejectMedia(MSG.BATCH_WAIT);
-      return false;
-    }
     if (replaceIndex < 0 && mediaList.length >= maxFiles()) { rejectMedia(MSG.TOO_MANY); return false; }
     if (fromGallery && galleryDup(file)) { rejectMedia(MSG.DUP_FILE); return false; }
 
@@ -2287,25 +2275,27 @@
   function enqueueFiles(fileList, gallery) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
-    const room = replaceIndex >= 0 ? 1 : Math.max(0, maxFiles() - mediaList.length);
-    const take = gallery && batchReady ? files.slice(0, room) : files.slice(0, 1);
-    const skipped = files.length - take.length;
     ingestChain = ingestChain.then(async () => {
-      for (let i = 0; i < take.length; i++) {
-        showMsg(els.formMsg, `מכין ${i + 1} מתוך ${take.length}`, true);
-        await handleFile(take[i], { gallery: gallery });
+      let skipped = 0;
+      const total = files.length;
+      for (let i = 0; i < files.length; i++) {
+        if (total > 1) showMsg(els.formMsg, `מכין ${i + 1} מתוך ${total}`, true);
+        const before = mediaList.length;
+        const ok = await handleFile(files[i], { gallery: gallery });
+        if (!ok && mediaList.length === before && replaceIndex < 0) skipped++;
+        if (replaceIndex >= 0) break;
       }
-      hideMsg(els.formMsg);
-      if (skipped > 0) rejectMedia(`${MSG.SKIPPED} ${skipped}`);
+      if (skipped > 0 && total > 1) rejectMedia(`${MSG.SKIPPED} ${skipped}`);
+      else if (skipped === 0) hideMsg(els.formMsg);
     }).catch(() => {});
   }
 
   [els.photoInput, els.selfieInput, els.videoInput].forEach((input) => {
     if (!input) return;
     input.addEventListener('change', () => {
-      const f = input.files && input.files[0];
+      const copy = input.files ? Array.from(input.files) : [];
       input.value = '';
-      if (f) enqueueFiles([f], false);
+      if (copy.length) enqueueFiles(copy, false);
     });
   });
   if (els.galleryInput) {
@@ -2313,7 +2303,7 @@
       const list = els.galleryInput.files;
       const copy = list ? Array.from(list) : [];
       els.galleryInput.value = '';
-      enqueueFiles(copy, true);
+      if (copy.length) enqueueFiles(copy, true);
     });
   }
 
@@ -2898,7 +2888,7 @@
   function lockForm(on) {
     els.capsuleForm.setAttribute('aria-busy', on ? 'true' : 'false');
     [els.nameInput, els.messageInput, els.photoInput, els.selfieInput, els.videoInput, els.galleryInput,
-      els.shotBtn, els.selfieBtn, els.videoBtn, els.discardBatchBtn,
+      els.discardBatchBtn,
       els.diceBtn, els.undoBtn, els.stepBack, els.stepNext].forEach((el) => {
       if (el) el.disabled = on;
     });
@@ -2946,7 +2936,6 @@
   window.addEventListener('pagehide', () => { persistPeople(); flushDraft(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { persistPeople(); flushDraft(); }
-    if (document.hidden) stopCamTracks();
   });
 
   let phraseTimer = null;
@@ -3007,7 +2996,7 @@
     return order;
   }
 
-  const OVERLAYS = () => [els.loadingScreen, els.passedScreen, els.outcomeScreen, els.cameraLayer, els.enlargeLayer, els.bootCheck];
+  const OVERLAYS = () => [els.loadingScreen, els.passedScreen, els.outcomeScreen, els.enlargeLayer, els.bootCheck];
   function openOverlay() {
     return OVERLAYS().find((el) => el && !el.hidden) || null;
   }
@@ -3220,13 +3209,10 @@
     try {
       const res = await fetchJson(apiUrl({}), GET_OPTS, CFG.STATUS_TIMEOUT_MS || 10000);
       batchReady = Boolean(res && res.batch);
-      if (els.galleryInput) {
-        if (batchReady) els.galleryInput.setAttribute('multiple', '');
-        else els.galleryInput.removeAttribute('multiple');
-      }
     } catch {
       batchReady = false;
     }
+    if (els.galleryInput) els.galleryInput.setAttribute('multiple', '');
     return batchReady;
   }
 
@@ -3773,11 +3759,6 @@
     clearAutoAdvance();
     if (!els.gateScreen.hidden) return;
     if (sending) { armGuard(); return; }
-    if (els.cameraLayer && !els.cameraLayer.hidden) {
-      closeCamera();
-      armGuard();
-      return;
-    }
     if (els.enlargeLayer && !els.enlargeLayer.hidden) {
       closeEnlarge();
       armGuard();
@@ -3857,7 +3838,6 @@
     const type = window.screen.orientation && window.screen.orientation.type;
     const landscape = type ? type.startsWith('landscape') : window.innerWidth > window.innerHeight;
     els.rotateLayer.hidden = !landscape;
-    if (!els.rotateLayer.hidden) closeCamera();
   }
   if (window.screen.orientation && window.screen.orientation.addEventListener) {
     window.screen.orientation.addEventListener('change', checkOrientation);
@@ -3983,167 +3963,7 @@
 
   if (els.discardBatchBtn) els.discardBatchBtn.addEventListener('click', discardBatch);
 
-  /* ================= In-app camera ================= */
-  const Cam = {
-    stream: null,
-    recorder: null,
-    chunks: [],
-    facing: 'environment',
-    mode: 'photo',
-    timer: 0,
-    started: 0,
-    flipNeedsTap: false
-  };
-
-  function stopCamTracks() {
-    if (Cam.recorder && Cam.recorder.state !== 'inactive') {
-      try { Cam.recorder.stop(); } catch {}
-    }
-    Cam.recorder = null;
-    if (Cam.stream) {
-      Cam.stream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
-      Cam.stream = null;
-    }
-    if (els.cameraPreview) els.cameraPreview.srcObject = null;
-    clearInterval(Cam.timer);
-    Cam.timer = 0;
-  }
-
-  async function closeCamera() {
-    stopCamTracks();
-    if (els.cameraLayer && !els.cameraLayer.hidden) {
-      await Overlay.hide(els.cameraLayer);
-    }
-    Stage.pause(false);
-  }
-
-  function fallbackPicker(mode, facing) {
-    const input = mode === 'video' ? els.videoInput : (facing === 'user' ? els.selfieInput : els.photoInput);
-    if (input) input.click();
-    else rejectMedia(MSG.CAM_NONE);
-  }
-
-  async function openCamera(mode, facing) {
-    if (sending || preparing || bootHold) return;
-    if (payloadLocked() && replaceIndex < 0) { hint(MSG.DISCARD); return; }
-    Cam.mode = mode;
-    Cam.facing = facing || 'environment';
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      fallbackPicker(mode, Cam.facing);
-      return;
-    }
-    Stage.pause(true);
-    const previewVideo = els.mediaStrip && els.mediaStrip.querySelector('video');
-    if (previewVideo) try { previewVideo.pause(); } catch {}
-    try {
-      await startCamStream(mode === 'video');
-    } catch (err) {
-      stopCamTracks();
-      Stage.pause(false);
-      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) rejectMedia(MSG.CAM_DENIED);
-      else fallbackPicker(mode, Cam.facing);
-      return;
-    }
-    if (els.cameraTitle) els.cameraTitle.textContent = mode === 'video' ? 'סרטון' : (Cam.facing === 'user' ? 'סלפי' : 'צלם');
-    if (els.cameraShutter) els.cameraShutter.textContent = mode === 'video' ? 'הקלט' : 'צלם';
-    if (els.cameraTimer) els.cameraTimer.hidden = mode !== 'video';
-    if (els.cameraPreview) els.cameraPreview.classList.toggle('is-selfie', Cam.facing === 'user');
-    await Overlay.show(els.cameraLayer);
-  }
-
-  async function startCamStream(withAudio) {
-    stopCamTracks();
-    const tryAudio = Boolean(withAudio);
-    const constraints = { video: { facingMode: { ideal: Cam.facing } }, audio: tryAudio };
-    try {
-      Cam.stream = await navigator.mediaDevices.getUserMedia(constraints);
-    } catch (err) {
-      if (tryAudio) Cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: Cam.facing } }, audio: false });
-      else throw err;
-    }
-    els.cameraPreview.srcObject = Cam.stream;
-    els.cameraPreview.muted = true;
-    els.cameraPreview.playsInline = true;
-    els.cameraPreview.setAttribute('playsinline', '');
-    await els.cameraPreview.play().catch(() => {});
-  }
-
-  function pickRecorderMime() {
-    const types = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
-    if (!window.MediaRecorder) return '';
-    return types.find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-  }
-
-  async function camShutter() {
-    if (Cam.mode === 'photo') {
-      const v = els.cameraPreview;
-      const canvas = document.createElement('canvas');
-      canvas.width = v.videoWidth || 1280;
-      canvas.height = v.videoHeight || 720;
-      canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', CFG.IMAGE_QUALITY || 0.82));
-      await closeCamera();
-      if (blob) await handleFile(new File([blob], 'camera.jpg', { type: 'image/jpeg' }));
-      return;
-    }
-    if (Cam.recorder && Cam.recorder.state === 'recording') {
-      Cam.recorder.stop();
-      return;
-    }
-    if (!window.MediaRecorder) {
-      await closeCamera();
-      fallbackPicker('video', Cam.facing);
-      return;
-    }
-    Cam.chunks = [];
-    const mime = pickRecorderMime();
-    try {
-      Cam.recorder = mime ? new MediaRecorder(Cam.stream, { mimeType: mime }) : new MediaRecorder(Cam.stream);
-    } catch {
-      await closeCamera();
-      rejectMedia(MSG.CAM_RECORD);
-      fallbackPicker('video', Cam.facing);
-      return;
-    }
-    Cam.recorder.ondataavailable = (e) => { if (e.data && e.data.size) Cam.chunks.push(e.data); };
-    Cam.recorder.onstop = async () => {
-      const type = normalizeType(Cam.recorder && Cam.recorder.mimeType) || 'video/webm';
-      const blob = new Blob(Cam.chunks, { type });
-      const file = withRealName(new File([blob], 'clip', { type }), type.startsWith('video/') ? type : 'video/webm', 'video');
-      await closeCamera();
-      await handleFile(file);
-    };
-    Cam.started = Date.now();
-    Cam.recorder.start(250);
-    if (els.cameraShutter) els.cameraShutter.textContent = 'עצור';
-    Cam.timer = setInterval(() => {
-      const sec = Math.floor((Date.now() - Cam.started) / 1000);
-      if (els.cameraTimer) els.cameraTimer.textContent = fmtDur(sec);
-      const overTime = (Date.now() - Cam.started) >= (CFG.MAX_RECORD_MS || 12000);
-      const bytes = Cam.chunks.reduce((n, c) => n + c.size, 0);
-      if (overTime || bytes > maxBytes() * 0.9) {
-        try { Cam.recorder.stop(); } catch {}
-      }
-    }, 250);
-  }
-
-  if (els.shotBtn) els.shotBtn.addEventListener('click', () => openCamera('photo', 'environment'));
-  if (els.selfieBtn) els.selfieBtn.addEventListener('click', () => openCamera('photo', 'user'));
-  if (els.videoBtn) els.videoBtn.addEventListener('click', () => openCamera('video', 'environment'));
-  if (els.cameraCancel) els.cameraCancel.addEventListener('click', () => { closeCamera(); });
-  if (els.cameraShutter) els.cameraShutter.addEventListener('click', () => { camShutter(); });
-  if (els.cameraFlip) els.cameraFlip.addEventListener('click', async () => {
-    Cam.facing = Cam.facing === 'user' ? 'environment' : 'user';
-    try {
-      await startCamStream(Cam.mode === 'video');
-      els.cameraPreview.classList.toggle('is-selfie', Cam.facing === 'user');
-    } catch {
-      Cam.flipNeedsTap = true;
-      rejectMedia('לחצו שוב כדי להחליף מצלמה.');
-    }
-  });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && els.cameraLayer && !els.cameraLayer.hidden) closeCamera();
     if (e.key === 'Escape') closeEnlarge();
   });
 
