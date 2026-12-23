@@ -33,7 +33,7 @@ Link preview and icon: HTML mockups in `../vice-capsule-server/_ogwork/`, served
 Rules:
 - `photo: ''` means "no image yet". The member still gets a chip (silhouette) but never appears on the loading-screen stage. There are no fallback URLs, so a missing file never causes a request.
 - No zip files in `main`. Anything in this folder is published with the site.
-- After every change, raise `?v=` on `style.css`, `roster.js` and `app.js` in `index.html` (now `?v=20`).
+- After every change, raise `?v=` on `style.css`, `roster.js` and `app.js` in `index.html` (now `?v=21`).
 - Every member with a `photo` also needs `hair` in `roster.js`: the first row, in %, with alpha > 24 when the photo is drawn at 75×100 (now 10 for esko, imri and kobi, 7 for the rest). Without it the gate measures the photo itself on that character's first swap, a main-thread decode that freezes the crossfade for 15ms on a laptop and about 100ms on a slow phone. To measure a new photo, open the site and run in the console: `(async (s) => { const i = new Image(); i.src = s; await i.decode(); const c = document.createElement('canvas'); c.width = 75; c.height = 100; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, 75, 100); const d = x.getImageData(0, 0, 75, 100).data; for (let y = 0; y < 100; y++) for (let k = 0; k < 75; k++) if (d[(y * 75 + k) * 4 + 3] > 24) return y; return 7; })('assets/platoon/<id>.webp')`.
 - Gate and loading art are tuned in `roster.js` → `CAPSULE_CONFIG.GATE_ART` / `LOADING_ART` (each line says its unit and safe range; out-of-range values fall back to the default). `SIZE` and `LIFT_PX` resize or move the gate character without touching the framing rules (the gate art box is placed once per layout; `SIZE` below 1 leaves the shoulders above the panel); `FADE_MS`, `HOLD_MS`, `DRIFT_X_PCT`, `DRIFT_Y_PCT` and `ZOOM` set the crossfade, the time on screen and the drift. The gate and the loading screen run the same art engine, and the gate's motion defaults equal the loading ones (800ms fades, a new character every 5s, 3% / 1.5% drift, +0.045 zoom). The Mission Passed glow strength is `--passed-hero-glow` at the top of the Mission Passed section in `style.css`.
 - A chip face that sits off-centre is fixed in `roster.js`, not by re-cropping: set the member's `face: { x, y, zoom }`. `x`/`y` are the point of the 192 crop (in % from left/top, normally between the eyes) that should land 50% across and 42% down the circle; `zoom` scales around that point. Safe ranges are in the comment above `PLATOON_ROSTER`. The crops end in opaque shoulders, so pulling a face up without enough zoom shows the cut edge at the bottom of the circle; check the chip at 40px and 52px.
@@ -63,8 +63,8 @@ The server file is `../vice-capsule-server/Code.gs`, outside this folder on purp
 ## Schedule
 
 - December 22: build and desktop verification.
-- December 23: deploy `Code.gs` and the site, device tests on the Pages URL, fix, **freeze the code in the evening**.
-- December 24: no code changes. The only allowed edit is `ALLOW_UPLOADS`.
+- December 23: deploy `Code.gs` and the site, device tests on the Pages URL, fix.
+- December 24: event night. Code and deploy changes are allowed.
 
 ## Device checklist
 
@@ -81,7 +81,7 @@ Phones: iPhone Safari, Android Chrome, a cheap or older Android, an iPhone SE-he
 - [ ] Opening the app from the gate (passcode or a saved code): the gate character stays until the app's first backdrop character fades in under it, with no flash or empty frame. A LOCKED / BAD_PASS send returns to the gate with a character already on screen.
 - [ ] All 16 names are visible on step 1 at 390×844. At 320px any scrolling is vertical only. The search placeholder is `חיפוש או שם אחר…`. One chip tap selects that person and goes to the media step with no Continue tap. A second person cannot be added. Back shows the same person selected; picking another person replaces and advances. A custom name still needs Continue or Enter.
 - [ ] One send lands only in that person's folder. A custom name lands only in `_other`.
-- [ ] Refresh on review keeps people, message and every attached file. Refresh mid-upload, then reopen: resume at the note then the first missing media part, then Mission Passed. Kill the tab after Drive saved, then reopen: Mission Passed, no second copy. Remove media, then refresh: the file stays gone. If IndexedDB is slow and a send was in flight, the app stays on the checking overlay and does not open an editable step 2.
+- [ ] Refresh on review keeps people, message and every attached file. Refresh mid-upload, then reopen: loading, not the form; resume at the note then the first missing media part, then Mission Passed. Kill the tab after Drive saved, then reopen: Mission Passed, no second copy. Remove media, then refresh: the file stays gone. If IndexedDB is slow and pass + inflight are set, stay on loading and do not open an editable step.
 - [ ] Returning with a saved person and no draft media opens step 2. Back can change the person before any part is saved. After a saved part, changing person/message/files needs discard. Pass the phone starts a new person on step 1.
 - [ ] `צלם` / `סרטון` each open the native OS camera or file picker (`capture` is a hint). There is no סלפי tile; the OS camera may still flip. Cancel leaves existing attachments. WhatsApp's in-app browser may ignore `capture`; Gallery stays available, and the sign says to open in Safari or Chrome. Gallery opens with multi-select and can attach several files even before the server reports `batch:true`. Caps: 100MB per send, 30 files, 4 videos, 22MB per file. Extra files in a pick keep the ones that fit and report the skip. Sign text: about 10 seconds, not 4K.
 - [ ] Characters arrive one at a time, fade in and out smoothly, and never sit behind form text. Fast 3G: the first screen shows a character within about 2 seconds.
@@ -93,14 +93,14 @@ Phones: iPhone Safari, Android Chrome, a cheap or older Android, an iPhone SE-he
 - [ ] Text-only upload creates a `.txt` with the right Hebrew name and date.
 - [ ] Photo + text gives two files with the same prefix (`date_time_<id8>_<name>`).
 - [ ] Five quick double-taps on send produce exactly one upload.
-- [ ] Airplane mode mid-upload: MISSION FAILED with the media kept; RETRY works and does not duplicate.
-- [ ] Screen lock during a video upload doesn't kill it (Wake Lock).
+- [ ] Airplane mode mid-upload: stay on loading and retry; after 2–3 visible `resumeSend` cycles, Mission Failed with media kept. Return with network auto-continues or one Failed+Retry. Files kept; no duplicate.
+- [ ] Screen lock may pause the upload; return continues on the same loading screen; one Drive copy. Kill tab mid-send, reopen: loading then Passed if files remain. Private mode kill: reattach, no crash. Loading line fits at 375×667 and 320×568.
 - [ ] "Pass the phone" clears the person and the stars, keeps the code, and restores the search placeholder. "Another one" keeps the same person.
 - [ ] `ALLOW_UPLOADS = false` deployed as a new version: the gate shows "the capsule is locked".
 - [ ] Mute works and is remembered; sound unlocks on the first touch on iOS. The iPhone silent switch mutes Web Audio; that's expected.
 - [ ] Reduced motion: fades remain; gate and loading drift follow `DRIFT_IN_REDUCED_MOTION` (on by default); the name-tap stage pan/zoom and the gate box glide stop.
 - [ ] VoiceOver still announces "שלב N מתוך 4".
-- [ ] Paste the Pages URL into WhatsApp with `?v=20` and check the new `og.jpg` card. If the in-app browser cannot upload, the sign says to open in Safari or Chrome.
+- [ ] Paste the Pages URL into WhatsApp with `?v=21` and check the new `og.jpg` card. If the in-app browser cannot upload, the sign says to open in Safari or Chrome.
 - [ ] Peak load: at least 6 phones, each tagging one person, upload a mix of photo, video and text; each ends in MISSION PASSED, STILL SAVING then PASSED, or a clean retry. No stuck loading, no SLOW_DOWN dead-end, one file set per send. The gate still accepts a new code during the burst.
 - [ ] Night: operator laptop stays on the Drive folder. If many phones show Still Saving, wait; do not redeploy. Do not raise the 22MB cap.
 - [ ] The QR code opens the GitHub Pages URL, not `/exec`. The printed sign shows the short URL as text under the QR code.

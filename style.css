@@ -994,6 +994,14 @@ form[aria-busy="true"] .btn-ghost { opacity: 0.5; pointer-events: none; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .loading-tip .is-swap { animation: tip-swap 280ms var(--ease-out); }
+.loading-keep {
+  margin: 8px 0 0;
+  max-width: 28em;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--muted);
+}
 
 /* ================= Enlarge / boot ================= */
 .enlarge, .boot-check {
@@ -1050,7 +1058,11 @@ form[aria-busy="true"] .btn-ghost { opacity: 0.5; pointer-events: none; }
 
 @media (max-height: 600px) {
   .passed-hero-box { height: min(40svh, 280px); }
-  .loading-art { height: min(40svh, 400px); }
+  .loading-art { height: min(34svh, 280px); }
+  .loading-track { margin-top: 18px; }
+  .loading-pct { margin-top: 10px; }
+  .loading-tip { margin-top: 8px; min-height: calc(2 * 1.35em); font-size: 14px; }
+  .loading-keep { margin-top: 6px; font-size: 12px; }
   body.screen-gate .gate-sub { display: none; }
   body.screen-gate .panel { padding: 12px 14px; }
   body.screen-gate .btn-xl { min-height: 48px; }

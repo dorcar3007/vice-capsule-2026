@@ -128,6 +128,7 @@
     loadingFill: $('loadingFill'),
     loadingPct: $('loadingPct'),
     loadingTipText: $('loadingTipText'),
+    loadingKeep: $('loadingKeep'),
 
     passedScreen: $('passedScreen'),
     passedHeroBox: $('passedHeroBox'),
@@ -1059,6 +1060,16 @@
   let returnTo = null;
   let sendAnyway = false;
   let pendingResume = null;
+  let recovering = false;
+  let needsRecover = false;
+  let holdRecover = false;
+  let holdLeft = false;
+  let autoResumeBlock = '';
+  let resumeTip = false;
+  let fileTip = '';
+  let livePost = null;
+  let heldUploadId = null;
+  let heldPayloadSig = '';
   let draftTimer = 0;
   let encodedBody = null;
   let pendingFinish = null;
@@ -1189,8 +1200,26 @@
     try { return els.messageInput.value.trim(); } catch { return ''; }
   }
 
+  function inflightId() {
+    return store.get(STORE_KEYS.INFLIGHT) || '';
+  }
+
+  function sendActive() {
+    return Boolean(sending || recovering || needsRecover || inflightId());
+  }
+
+  function payloadSig() {
+    return JSON.stringify({
+      ids: sortedIds(),
+      custom: customName(),
+      message: messageTextSafe(),
+      files: mediaList.map((m) => [m.name, m.file ? m.file.size : m.origSize, m.lastModified || 0, m.kind])
+    });
+  }
+
   function draftRecord(extra) {
     const ids = sortedIds();
+    const active = sendActive();
     return Object.assign({
       memberIds: ids,
       customName: ids.length ? '' : customName(),
@@ -1204,8 +1233,8 @@
         blob: m.file || null,
         lastModified: m.lastModified || 0
       })),
-      uploadId: uploadId,
-      inFlight: false,
+      uploadId: uploadId || (active ? inflightId() : null),
+      inFlight: active,
       parts: draftParts(),
       partIndex: 0,
       partCount: mediaList.length,
@@ -1234,12 +1263,23 @@
   }
 
   function payloadChanged() {
-    if (payloadLocked()) return;
-    if (!sending) {
-      uploadId = null;
-      sendAnyway = false;
+    if (sending || payloadLocked()) return;
+    if (inflightId() && uploadId) {
+      flushDraft({ inFlight: true, uploadId: uploadId });
+      return;
     }
+    uploadId = null;
+    sendAnyway = false;
     flushDraft({ uploadId: null, inFlight: false, savedParts: [] });
+  }
+
+  function persistLeave() {
+    persistPeople();
+    if (sendActive() && (uploadId || inflightId())) {
+      flushDraft({ inFlight: true, uploadId: uploadId || inflightId() });
+      return;
+    }
+    flushDraft();
   }
 
   /* ================= HUD: wanted stars ================= */
@@ -1580,10 +1620,9 @@
 
   function enterApp(animated) {
     const after = () => {
-      if (pendingResume && pass) {
-        const a = pendingResume;
+      if (pass && (pendingResume || inflightId() || needsRecover)) {
         pendingResume = null;
-        runSend(() => resumeSend(a), a);
+        recoverSend('verify');
       }
     };
     if (!animated || reduceMotion.matches) {
@@ -1691,6 +1730,7 @@
     if (res.ok === true && res.code === 'OK') {
       pass = code.toUpperCase();
       store.set(STORE_KEYS.PASS, pass);
+      if (autoResumeBlock === 'BAD_PASS') autoResumeBlock = '';
       feedback('lock');
       flashScene();
       try { els.gateInput.blur(); } catch {}
@@ -2857,11 +2897,19 @@
       this.value = 0;
       this.paint(0);
     },
-    encoding(ratio) { this.set(0.3 * ratio); },
+    savedFloor() {
+      const total = (messageTextSafe() ? 1 : 0) + mediaList.length;
+      if (!total || !savedParts.length) return 0;
+      return 0.30 + 0.65 * (savedParts.length / total);
+    },
+    seedSaved() {
+      this.set(this.savedFloor());
+    },
+    encoding(ratio) { this.set(Math.max(this.savedFloor(), 0.3 * ratio)); },
     startUpload(bytes) {
       clearInterval(this.timer);
       const t0 = performance.now();
-      const base = this.value;
+      const base = Math.max(this.value, this.savedFloor());
       // ~250KB/s on party Wi-Fi, Base64 adds about a third
       const expected = 2.5 + (bytes * 1.37) / (250 * 1024);
       this.timer = setInterval(() => {
@@ -2932,28 +2980,74 @@
       e.returnValue = '';
     }
   });
-  window.addEventListener('pagehide', () => { persistPeople(); flushDraft(); });
+  window.addEventListener('pagehide', persistLeave);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { persistPeople(); flushDraft(); }
+    if (document.hidden) {
+      persistLeave();
+      if (livePost) livePost.pauseTimer();
+      if (holdRecover) holdLeft = true;
+      return;
+    }
+    onPageVisible('visible');
+  });
+  window.addEventListener('pageshow', (e) => {
+    if (document.hidden) return;
+    onPageVisible(e.persisted ? 'pageshow' : 'boot');
+  });
+  window.addEventListener('online', () => {
+    if (!document.hidden) onPageVisible('online');
   });
 
+  function onPageVisible(reason) {
+    if (livePost) {
+      sleep(2000).then(() => {
+        if (livePost && !livePost.done) livePost.armTimer();
+      });
+    }
+    if (sending) {
+      if (els.loadingScreen && !els.loadingScreen.hidden) Wake.acquire();
+      return;
+    }
+    if (holdRecover && !holdLeft) return;
+    if (holdLeft) {
+      holdRecover = false;
+      holdLeft = false;
+    }
+    recoverSend(reason);
+  }
+
   let phraseTimer = null;
+  function paintTip(text) {
+    if (!els.loadingTipText) return;
+    els.loadingTipText.classList.remove('is-swap');
+    void els.loadingTipText.offsetWidth;
+    els.loadingTipText.textContent = text;
+    els.loadingTipText.classList.add('is-swap');
+  }
+  function setFileTip(text) {
+    fileTip = text || '';
+    if (fileTip) paintTip(fileTip);
+  }
   function startPhrases() {
     let i = 0;
-    if (els.loadingTipText) els.loadingTipText.textContent = PHRASES[0];
+    if (fileTip) paintTip(fileTip);
+    else if (resumeTip) paintTip('ממשיכים לשמור...');
+    else if (els.loadingTipText) els.loadingTipText.textContent = PHRASES[0];
     clearInterval(phraseTimer);
     phraseTimer = setInterval(() => {
+      if (fileTip) {
+        paintTip(fileTip);
+        return;
+      }
       i = (i + 1) % PHRASES.length;
-      if (!els.loadingTipText) return;
-      els.loadingTipText.classList.remove('is-swap');
-      void els.loadingTipText.offsetWidth;
-      els.loadingTipText.textContent = PHRASES[i];
-      els.loadingTipText.classList.add('is-swap');
+      paintTip(resumeTip ? PHRASES[i] : PHRASES[i]);
     }, 2800);
   }
   function stopPhrases() {
     clearInterval(phraseTimer);
     phraseTimer = null;
+    fileTip = '';
+    resumeTip = false;
   }
 
   function waitFrames(n) {
@@ -3243,6 +3337,40 @@
     return encodedBody;
   }
 
+  function fetchUploadJson(url, opts, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const ctrl = new AbortController();
+      let remaining = timeoutMs;
+      let armedAt = 0;
+      let timer = 0;
+      const post = {
+        done: false,
+        pauseTimer() {
+          if (!timer) return;
+          clearTimeout(timer);
+          timer = 0;
+          remaining = Math.max(1000, remaining - (Date.now() - armedAt));
+        },
+        armTimer() {
+          if (post.done || document.hidden) return;
+          armedAt = Date.now();
+          clearTimeout(timer);
+          timer = setTimeout(() => ctrl.abort(), remaining);
+        }
+      };
+      livePost = post;
+      post.armTimer();
+      fetch(url, Object.assign({}, opts, { signal: ctrl.signal }))
+        .then((res) => res.json())
+        .then((data) => { post.done = true; resolve(data); })
+        .catch((err) => { post.done = true; reject(err); })
+        .finally(() => {
+          clearTimeout(timer);
+          if (livePost === post) livePost = null;
+        });
+    });
+  }
+
   async function postOnce(a) {
     const body = await encodeBody(a);
     const part = a.part || a.media;
@@ -3251,7 +3379,7 @@
       : (CFG.UPLOAD_TIMEOUT_IMAGE_MS || 45000);
     Progress.startUpload(part && part.file ? part.file.size : 0);
     try {
-      return await fetchJson(apiUrl({ code: pass }), {
+      return await fetchUploadJson(apiUrl({ code: pass }), {
         method: 'POST',
         body,
         credentials: 'omit',
@@ -3281,8 +3409,8 @@
       if (res && res.code && res.code !== 'PENDING' && res.code !== 'SLOW_DOWN') {
         return { type: 'code', code: res.code };
       }
-      if (!res && !navigator.onLine) return { type: 'failed', reason: 'NETWORK' };
       if (!res) timedOut = true;
+      if (document.hidden) await waitUntilVisible();
 
       const st = await readStatus(a);
       if (st && st.ok === true && st.code === 'SAVED') return { type: 'passed' };
@@ -3291,6 +3419,7 @@
         Progress.verifying();
         return pollStatus(a);
       }
+      if (st && st.have) applyHave(st.have);
       if (i === waits.length) break;
       await sleep(jitter(waits[i]));
     }
@@ -3300,20 +3429,55 @@
     return polled;
   }
 
+  function waitUntilVisible() {
+    if (!document.hidden) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        if (document.hidden) return;
+        document.removeEventListener('visibilitychange', done);
+        resolve();
+      };
+      document.addEventListener('visibilitychange', done);
+    });
+  }
+
+  function nextMissingBlob(a, have) {
+    const list = (a && a.mediaList) || mediaList;
+    const count = list.length;
+    if (!count) return -1;
+    const next = missingResumeIndex(have || savedParts.join(','), a && a.hasNote, count);
+    if (next < 0) return -1;
+    return list[next] && list[next].file ? -1 : next;
+  }
+
+  function softFail(o) {
+    if (!o) return true;
+    if (o.type === 'failed' || o.type === 'defer') return true;
+    if (o.type === 'code' && (o.code === 'SERVER' || o.code === 'SLOW_DOWN')) return true;
+    return false;
+  }
+
   async function resumeSend(a) {
     await probeBatch();
     a.useBatch = batchReady;
     if ((a.mediaList || []).length > 1 && !batchReady) return { type: 'failed', reason: 'BATCH' };
-    Progress.verifying();
+    Progress.seedSaved();
+    if (document.hidden) await waitUntilVisible();
     let st = await readStatus(a);
-    if (st && st.code === 'SLOW_DOWN') {
+    if (!st) {
+      if (document.hidden) return { type: 'defer' };
+      return { type: 'failed', reason: 'NETWORK' };
+    }
+    if (st.code === 'SLOW_DOWN') {
       await sleep(jitter(4000));
       st = await readStatus(a);
     }
     if (st && (st.code === 'BAD_PASS' || st.code === 'LOCKED')) return { type: 'code', code: st.code };
     if (st && st.ok === true && st.code === 'SAVED') return { type: 'passed' };
     if (st && st.code === 'PENDING') return pollStatus(a);
-    if (a.hasMedia && missingLocalFile(a)) return { type: 'reattach' };
+    if (st && st.have) applyHave(st.have);
+    const miss = nextMissingBlob(a, (st && st.have) || savedParts.join(','));
+    if (miss >= 0) return { type: 'reattach', missing: miss };
     if (a.useBatch) return sendBatch(a, st);
     return postUpload(a);
   }
@@ -3333,8 +3497,10 @@
 
     for (const d of delays) {
       await sleep(jitter(d));
+      if (document.hidden) await waitUntilVisible();
       const res = await readStatus(a);
       if (!res) {
+        if (document.hidden) return { type: 'defer' };
         netFail++;
         if (!navigator.onLine || netFail >= 3) return { type: 'failed', reason: 'NETWORK' };
         continue;
@@ -3356,6 +3522,7 @@
       unknown++;
       if (unknown >= 2 && !sawPending) return { type: 'failed', reason: 'UNKNOWN' };
     }
+    if (document.hidden) return { type: 'defer' };
     return sawPending ? { type: 'saving' } : { type: 'failed', reason: 'UNKNOWN' };
   }
 
@@ -3366,7 +3533,13 @@
       sending = true;
     }
     const token = ++sendToken;
-    Progress.reset();
+    const resume = Boolean(opts && opts.resume);
+    resumeTip = resume;
+    if (resume) {
+      Progress.seedSaved();
+    } else {
+      Progress.reset();
+    }
     startPhrases();
     const shown = showLoading();
     lockForm(true);
@@ -3388,6 +3561,25 @@
     } catch {
       outcome = { type: 'failed', reason: 'NETWORK' };
     }
+    let wave = resume ? 1 : 0;
+    while (softFail(outcome) && wave < 3) {
+      if (document.hidden) {
+        outcome = { type: 'defer' };
+        break;
+      }
+      wave += 1;
+      try {
+        outcome = await resumeSend(attempt);
+      } catch {
+        outcome = { type: 'failed', reason: 'NETWORK' };
+      }
+    }
+    if (document.hidden && (softFail(outcome) || (outcome && outcome.type === 'saving') || (outcome && outcome.type === 'defer'))) {
+      needsRecover = true;
+      sending = false;
+      encodedBody = null;
+      return;
+    }
     const left = 1200 - (performance.now() - shownAt);
     if (left > 0) await sleep(left);
     if (outcome && outcome.type === 'passed') {
@@ -3408,6 +3600,46 @@
     stopPhrases();
     Progress.reset();
     renderSubmit();
+  }
+
+  async function recoverSend(reason, force) {
+    if (!pass) return;
+    if (document.hidden) return;
+    if (sending) {
+      if (els.loadingScreen && els.loadingScreen.hidden) showLoading();
+      lockForm(true);
+      Wake.acquire();
+      return;
+    }
+    if (recovering) return;
+    if (!force && holdRecover && !holdLeft) return;
+    if (!force && autoResumeBlock) return;
+    const id = uploadId || inflightId();
+    if (!id && !needsRecover) return;
+    recovering = true;
+    holdRecover = false;
+    holdLeft = false;
+    needsRecover = false;
+    try {
+      if (!lastAttempt || (!mediaList.length && !messageTextSafe())) {
+        const draft = await Draft.load().catch(() => null);
+        if (draft) await applyRestoredDraft(draft, false, true);
+      }
+      if (!uploadId && id) uploadId = id;
+      const attempt = lastAttempt || buildAttempt();
+      attempt.id = uploadId || id;
+      attempt.mediaList = mediaList.slice();
+      attempt.media = firstMedia();
+      attempt.hasMedia = hasMedia();
+      attempt.hasNote = Boolean(messageTextSafe());
+      attempt.message = messageTextSafe();
+      lastAttempt = attempt;
+      lockForm(true);
+      Progress.seedSaved();
+      await runSend(() => resumeSend(attempt), attempt, { resume: true });
+    } finally {
+      recovering = false;
+    }
   }
 
   function blocked(kind) {
@@ -3443,6 +3675,7 @@
     savedParts = haveTokens(have);
     if (savedParts.length) batchFrozen = true;
     flushDraft({ savedParts: savedParts.slice(), inFlight: true, uploadId: uploadId });
+    Progress.seedSaved();
     syncMediaChrome();
   }
 
@@ -3464,7 +3697,7 @@
       a.part = count === 0 ? null : a.mediaList[next];
       if (count > 0 && !(a.part && a.part.file)) return { type: 'reattach', missing: next };
       encodedBody = null;
-      showMsg(els.formMsg, count ? `נועל קובץ ${next + 1} מתוך ${count}` : 'נועל את המסר', true);
+      setFileTip(count ? `קובץ ${next + 1} מתוך ${count}` : 'נועל את המסר');
       flushDraft({ inFlight: true, uploadId: a.id, partIndex: a.partIndex, partCount: count });
       const result = await postUpload(a);
       if (result.type === 'passed') return result;
@@ -3495,14 +3728,20 @@
     renderSubmit();
     finalizeUndo();
     try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch {}
-    if (!uploadId) uploadId = newUploadId();
+    if (!uploadId) uploadId = heldUploadId || newUploadId();
     store.set(STORE_KEYS.INFLIGHT, uploadId);
     persistPeople();
+    holdRecover = false;
+    autoResumeBlock = '';
 
     const attempt = buildAttempt();
     lastAttempt = attempt;
 
     runSend(async () => {
+      const settled = await settleOldId(attempt);
+      if (settled) return settled;
+      attempt.id = uploadId;
+      store.set(STORE_KEYS.INFLIGHT, uploadId);
       if (!sendAnyway) {
         try {
           if (!Draft.ok) throw new Error('idb');
@@ -3520,10 +3759,50 @@
     }, attempt, { owned: true });
   }
 
+  async function settleOldId(attempt) {
+    const oldId = heldUploadId || uploadId;
+    if (!oldId) {
+      uploadId = newUploadId();
+      return null;
+    }
+    if (savedParts.length || !heldPayloadSig || payloadSig() === heldPayloadSig) {
+      uploadId = oldId;
+      heldUploadId = null;
+      heldPayloadSig = '';
+      return null;
+    }
+    const probe = Object.assign({}, attempt, { id: oldId });
+    const st = await readStatus(probe);
+    if (!st) {
+      uploadId = oldId;
+      return { type: 'failed', reason: 'NETWORK' };
+    }
+    if (st.ok === true && st.code === 'SAVED') return { type: 'passed' };
+    if (st.code === 'BAD_PASS' || st.code === 'LOCKED') return { type: 'code', code: st.code };
+    if (st.code === 'PENDING') {
+      uploadId = oldId;
+      return pollStatus(probe);
+    }
+    if (st.have && haveTokens(st.have).length) {
+      uploadId = oldId;
+      applyHave(st.have);
+      heldUploadId = null;
+      heldPayloadSig = '';
+      return resumeSend(Object.assign(attempt, { id: oldId, mediaList: mediaList.slice() }));
+    }
+    if (st.code === 'UNKNOWN' && !savedParts.length) {
+      uploadId = newUploadId();
+      heldUploadId = null;
+      heldPayloadSig = '';
+      return null;
+    }
+    uploadId = oldId;
+    return { type: 'failed', reason: 'NETWORK' };
+  }
+
   function checkAgain() {
-    const a = lastAttempt;
-    if (!a || sending) return;
-    runSend(() => resumeSend(a), a);
+    if (sending) return;
+    recoverSend('retry', true);
   }
 
   els.submitBtn.addEventListener('click', submitUpload);
@@ -3560,8 +3839,13 @@
     if (o.type === 'draftfail') {
       sendAnyway = true;
       store.del(STORE_KEYS.INFLIGHT);
+      autoResumeBlock = 'draftfail';
       await closeOverlays(() => goStep('review', { instant: true }));
       hint(MSG.DRAFT_FAIL);
+      return;
+    }
+    if (o.type === 'defer') {
+      needsRecover = true;
       return;
     }
     if (o.type === 'failed' && o.reason === 'BATCH') {
@@ -3571,8 +3855,11 @@
     if (o.type === 'reattach') {
       const idx = typeof o.missing === 'number' ? o.missing : mediaList.findIndex((m) => !(m && m.file));
       const name = idx >= 0 && mediaList[idx] ? mediaList[idx].name : 'הקובץ';
+      holdRecover = true;
+      holdLeft = false;
+      replaceIndex = idx;
       await closeOverlays(() => goStep('media', { instant: true }));
-      hint(`הקובץ ${name} לא נשמר בטלפון. צרפו אותו שוב. שאר הקבצים והמסר נשארו.`);
+      hint(`הקובץ ${name} לא נשמר בטלפון. צרפו אותו שוב. שאר הקבצים נשארו.`);
       return;
     }
     if (o.type === 'code') {
@@ -3580,12 +3867,14 @@
         case 'BAD_PASS':
           pass = '';
           store.del(STORE_KEYS.PASS);
+          autoResumeBlock = 'BAD_PASS';
           els.gateInput.value = '';
           await closeOverlays(() => setScreen('gate'));
           showMsg(els.gateMsg, MSG.PASS_CHANGED);
           feedback('error');
           return;
         case 'LOCKED':
+          autoResumeBlock = 'LOCKED';
           await closeOverlays(() => setScreen('gate'));
           showMsg(els.gateMsg, MSG.LOCKED);
           feedback('error');
@@ -3593,6 +3882,9 @@
         case 'TOO_BIG':
         case 'BAD_TYPE':
         case 'BAD_REQUEST':
+          if (o.code !== 'BAD_REQUEST') autoResumeBlock = o.code;
+          holdRecover = true;
+          holdLeft = false;
           await closeOverlays(() => goStep('media', { instant: true }));
           if (typeof o.partIndex === 'number' && mediaList[o.partIndex]) {
             mediaList[o.partIndex].status = 'bad';
@@ -3602,6 +3894,8 @@
           rejectMedia(MSG[o.code] || MSG.BAD_REQUEST);
           return;
         case 'FULL':
+          autoResumeBlock = 'FULL';
+          holdRecover = true;
           await closeOverlays(() => goStep(savedParts.length ? 'review' : 'media', { instant: true }));
           rejectMedia(savedParts.length
             ? `הכספת התמלאה אחרי ${savedParts.filter((t) => t.charAt(0) === 'm').length} קבצים. נסו שוב מאוחר יותר.`
@@ -3644,6 +3938,10 @@
     checkAgain();
   });
   async function backToForm() {
+    holdRecover = true;
+    holdLeft = false;
+    heldUploadId = uploadId || inflightId();
+    heldPayloadSig = payloadSig();
     await closeOverlays(() => goStep('review', { instant: true }));
   }
   els.outcomeBack.addEventListener('click', backToForm);
@@ -3670,6 +3968,11 @@
     store.del(STORE_KEYS.INFLIGHT);
     savedParts = [];
     batchFrozen = false;
+    needsRecover = false;
+    holdRecover = false;
+    autoResumeBlock = '';
+    heldUploadId = null;
+    heldPayloadSig = '';
     refresh();
 
     const files = (a.mediaList && a.mediaList.length) || (a.hasMedia ? 1 : 0);
@@ -3922,7 +4225,7 @@
     if (draft && Array.isArray(draft.savedParts)) savedParts = draft.savedParts.slice();
     if (savedParts.length) batchFrozen = true;
     renderPreview(false);
-    if (missing.length) hint(`חסר ${missing.join(', ')}. שאר הקבצים נשארו.`);
+    if (missing.length && !sendActive()) hint(`חסר ${missing.join(', ')}. שאר הקבצים נשארו.`);
   }
 
   function applyDraftPeople(draft) {
@@ -3965,6 +4268,11 @@
     batchFrozen = false;
     replaceIndex = -1;
     clearInflight();
+    autoResumeBlock = 'discard';
+    needsRecover = false;
+    holdRecover = false;
+    heldUploadId = null;
+    heldPayloadSig = '';
     flushDraft({ uploadId: null, inFlight: false, savedParts: [] });
     syncMediaChrome();
     refresh();
@@ -3987,7 +4295,12 @@
   booted = true;
   setScreen(pass ? 'app' : 'gate');
   lockForm(true);
-  if (els.bootCheck && pass) Overlay.show(els.bootCheck);
+  const inflightBoot = Boolean(pass && store.get(STORE_KEYS.INFLIGHT));
+  if (inflightBoot) {
+    if (els.loadingScreen) els.loadingScreen.hidden = false;
+    showLoading();
+    startPhrases();
+  } else if (els.bootCheck && pass) Overlay.show(els.bootCheck);
   watchLayout();
   requestAnimationFrame(() => document.body.classList.add('stage-anim'));
   checkOrientation();
@@ -4020,8 +4333,9 @@
 
   setTimeout(async () => {
     if (!bootHold) return;
-    if (store.get(STORE_KEYS.INFLIGHT)) {
-      if (els.bootCheck) Overlay.show(els.bootCheck);
+    if (store.get(STORE_KEYS.INFLIGHT) && pass) {
+      if (els.loadingScreen) els.loadingScreen.hidden = false;
+      showLoading();
       const draft = await draftWait.catch(() => null);
       await applyRestoredDraft(draft);
       return;
@@ -4033,12 +4347,19 @@
     }).catch(() => {});
   }, timeoutMs + 20);
 
-  async function applyRestoredDraft(draft, late) {
+  async function applyRestoredDraft(draft, late, fromRecover) {
     if (late && !bootHold) {
       // Guest already saw a step; apply once only if they have not started editing.
     }
     if (!draft) {
       if (!Draft.ok) sendAnyway = true;
+      if (!fromRecover && inflightId() && pass) {
+        if (els.bootCheck && !els.bootCheck.hidden) Overlay.hide(els.bootCheck);
+        bootHold = false;
+        lockForm(true);
+        recoverSend('boot');
+        return;
+      }
       if (bootHold) finishBoot(currentName() ? 'media' : 'who');
       return;
     }
@@ -4046,18 +4367,34 @@
     if (draft.message) els.messageInput.value = draft.message;
     restoreMedia(draft);
     if (draft.uploadId) uploadId = draft.uploadId;
+    else if (inflightId()) uploadId = inflightId();
     persistPeople();
-    flushDraft();
+    const inflight = Boolean((draft.inFlight && draft.uploadId) || inflightId());
+    flushDraft(inflight ? { inFlight: true, uploadId: uploadId || inflightId() } : undefined);
     refresh();
     syncNameRow();
     probeBatch();
+    if (savedParts.length) Progress.seedSaved();
 
-    if ((draft.inFlight && draft.uploadId) || store.get(STORE_KEYS.INFLIGHT)) {
+    if (inflight) {
       const attempt = attemptFromDraft(draft);
+      attempt.id = uploadId || inflightId();
       lastAttempt = attempt;
-      if (bootHold) finishBoot(hasMedia() || draft.message ? 'review' : (currentName() ? 'media' : 'who'));
-      if (pass) runSend(() => resumeSend(attempt), attempt);
-      else pendingResume = attempt;
+      if (bootHold) {
+        bootHold = false;
+        lockForm(true);
+        if (els.bootCheck && !els.bootCheck.hidden) Overlay.hide(els.bootCheck);
+      }
+      if (!pass) {
+        pendingResume = attempt;
+        return;
+      }
+      if (fromRecover) return;
+      if (late && !sending) {
+        showLoading();
+        lockForm(true);
+      }
+      recoverSend(late ? 'boot' : 'boot');
       return;
     }
     const stepName = (hasMedia() || draft.message) ? 'review' : (currentName() ? 'media' : 'who');
