@@ -42,10 +42,9 @@
     NO_NET_SEND: 'החיבור נפל. הקובץ וההודעה עדיין שמורים פה.',
     SAVING: 'השרת עדיין שומר את הקובץ. חכה רגע ובדוק שוב.',
     CODE_SHORT: 'הקלד את הקוד שעל השלט.',
-    NEED_NAME: 'קודם בחרו מי מופיע בשליחה.',
+    NEED_NAME: 'קודם בחר את השם שלך.',
     NEED_CONTENT: 'צרף תמונה או סרטון, או כתוב משהו.',
     NEED_PREPARING: 'רגע, מכין את התמונה.',
-    MAX_TAGS: 'אפשר לבחור עד 8 אנשים בשליחה אחת.',
     DRAFT_FAIL: 'הקובץ לא נשמר בטלפון. רענון עלול לאבד אותו. לחצו שוב כדי לשלוח מהזיכרון.',
     DRAFT_WARN: 'במצב הזה רענון עלול לאבד את הקובץ.',
     REATTACH: 'הקובץ לא נשמר. צרפו אותו שוב, האנשים והמסר נשארו.'
@@ -1029,7 +1028,7 @@
 
   const STEPS = ['who', 'media', 'say', 'review'];
   const STEP_TITLES = {
-    who: 'מי מופיע?',
+    who: 'מי אתה?',
     media: 'תמונה או סרטון',
     say: 'מסר לעתיד',
     review: 'בדיקה אחרונה'
@@ -1048,12 +1047,19 @@
   let hintInlineT = 0;
   let navKey = '';
 
-  const MAX_TAGS = Math.max(1, Math.min(16, Number(CFG.MAX_TAGS) || 8));
-  const currentName = () => (selectedMembers.length
-    ? selectedMembers.map((m) => m.name).join(', ')
-    : els.nameInput.value.trim());
-  const sortedIds = () => selectedMembers.map((m) => m.id).slice().sort();
+  const currentName = () => (selectedMembers[0] ? selectedMembers[0].name : els.nameInput.value.trim());
+  const sortedIds = () => (selectedMembers[0] ? [selectedMembers[0].id] : []);
   const customName = () => (selectedMembers.length ? '' : els.nameInput.value.trim());
+  const whoContinue = () => step === 'who' && !selectedMembers.length && Boolean(customName());
+
+  function keepOneRoster(ids) {
+    if (!Array.isArray(ids)) return [];
+    for (let i = 0; i < ids.length; i++) {
+      const member = ROSTER.find((m) => m.id === ids[i]);
+      if (member) return [member];
+    }
+    return [];
+  }
 
   function findMember(text) {
     const q = (text || '').trim().toLowerCase();
@@ -1202,6 +1208,7 @@
       if (fromApp) restartAnim(els.gateScreen, 'is-fading-in');
     } else {
       armGuard();
+      renderNav({ force: true });
     }
     fitStage();
     if (app) stopGateArt(); else startGateArt();
@@ -1394,13 +1401,17 @@
     const shell = document.querySelector('.shell');
     const hud = document.querySelector('.hud');
     const bar = els.submitBar;
-    if (!shell || !hud || !bar || bar.hidden) return;
+    if (!shell || !hud) return;
     if (els.body.classList.contains('is-typing')) return;
-    if (getComputedStyle(bar).display === 'none' || bar.getBoundingClientRect().height === 0) return;
     const hudBottom = hud.getBoundingClientRect().bottom;
-    const barTop = bar.getBoundingClientRect().top;
     shell.style.paddingTop = `${Math.ceil(hudBottom + 8)}px`;
-    shell.style.paddingBottom = `${Math.ceil(window.innerHeight - barTop + 8)}px`;
+    const barOn = bar && !bar.hidden && getComputedStyle(bar).display !== 'none' && bar.getBoundingClientRect().height > 0;
+    if (barOn) {
+      const barTop = bar.getBoundingClientRect().top;
+      shell.style.paddingBottom = `${Math.ceil(window.innerHeight - barTop + 8)}px`;
+    } else {
+      shell.style.paddingBottom = 'calc(16px + var(--safe-bottom))';
+    }
     fitCards();
   }
 
@@ -1714,7 +1725,7 @@
       check.setAttribute('aria-hidden', 'true');
       check.appendChild(svgIcon('i-check'));
       btn.appendChild(check);
-      btn.addEventListener('click', () => toggleMember(member, true));
+      btn.addEventListener('click', () => pickMember(member, true));
       els.rosterChips.appendChild(btn);
     });
 
@@ -1761,39 +1772,28 @@
     refresh();
   }
 
-  function rosterIndex(id) {
-    return ROSTER.findIndex((m) => m.id === id);
-  }
-
-  function refuseCap() {
-    feedback('error');
-    hint(MSG.MAX_TAGS);
-    return false;
-  }
-
-  function toggleMember(member, withFx) {
+  function pickMember(member, withFx) {
     if (sending || !member) return false;
-    const idx = selectedMembers.findIndex((m) => m.id === member.id);
-    if (idx >= 0) {
-      selectedMembers.splice(idx, 1);
-    } else {
-      if (selectedMembers.length >= MAX_TAGS) return refuseCap();
-      selectedMembers.push(member);
-      selectedMembers.sort((a, b) => rosterIndex(a.id) - rosterIndex(b.id));
-      els.nameInput.value = '';
-    }
+    const same = Boolean(selectedMembers[0] && selectedMembers[0].id === member.id);
+    selectedMembers = [member];
+    els.nameInput.value = '';
+    resetNamePlaceholder();
     els.nameDropdown.hidden = true;
     highlightChips();
-    onNameChanged();
+    if (same) {
+      persistPeople();
+      refresh();
+    } else {
+      onNameChanged();
+    }
     syncNameRow();
     if (withFx) {
       feedback('select');
-      if (selectedMembers.some((m) => m.id === member.id)) {
-        Stage.prime(member).then((ok) => {
-          if (ok && selectedMembers.some((m) => m.id === member.id)) Stage.takeStage(member);
-        });
-      }
+      Stage.prime(member).then((ok) => {
+        if (ok && selectedMembers[0] && selectedMembers[0].id === member.id) Stage.takeStage(member);
+      });
     }
+    if (step === 'who' && !sending && !navLock) onNext();
     return true;
   }
 
@@ -1816,7 +1816,7 @@
       item.textContent = m.name;
       item.addEventListener('pointerdown', (e) => e.preventDefault());
       item.addEventListener('click', () => {
-        if (toggleMember(m, true)) els.nameInput.value = '';
+        pickMember(m, true);
         try { els.nameInput.blur(); } catch {}
       });
       els.nameDropdown.appendChild(item);
@@ -1828,14 +1828,11 @@
     const v = els.nameInput.value;
     const exact = findMember(v);
     if (exact && v.trim()) {
-      if (toggleMember(exact, true)) els.nameInput.value = '';
+      pickMember(exact, true);
       renderDropdown(els.nameInput.value);
       return;
     }
-    if (selectedMembers.length) {
-      renderDropdown(v);
-      return;
-    }
+    if (selectedMembers.length) selectedMembers = [];
     highlightChips();
     renderDropdown(v);
     syncNameRow();
@@ -2415,12 +2412,10 @@
     label.className = 'sender-name';
     label.append('שולח: ');
     if (!who) label.append('—');
-    else if (selectedMembers.length) {
-      selectedMembers.forEach((m) => {
-        const bdi = document.createElement('bdi');
-        bdi.textContent = m.name;
-        label.appendChild(bdi);
-      });
+    else if (selectedMembers[0]) {
+      const bdi = document.createElement('bdi');
+      bdi.textContent = selectedMembers[0].name;
+      label.appendChild(bdi);
     } else {
       const bdi = document.createElement('bdi');
       bdi.textContent = who;
@@ -2464,15 +2459,26 @@
     const hasMedia = Boolean(media);
     const hasText = Boolean(messageText());
     const state = sending ? 'sending' : 'idle';
-    const key = `${step}|${state}|${hasMedia}|${hasText}|${returnTo}|${preparing}`;
+    const customGo = whoContinue();
+    const key = `${step}|${state}|${hasMedia}|${hasText}|${returnTo}|${preparing}|${customGo}|${currentName()}`;
     if (!force && key === navKey) return;
     navKey = key;
 
     const onReview = step === 'review';
+    const hideWhoBar = step === 'who' && !customGo;
     els.stepBack.hidden = step === 'who';
-    els.stepNext.hidden = onReview;
+    els.stepNext.hidden = onReview || (step === 'who' && !customGo);
     els.submitBtn.hidden = !onReview;
-    els.inlineNext.forEach((btn) => { btn.hidden = onReview; });
+    if (els.body.classList.contains('screen-app')) {
+      els.submitBar.hidden = hideWhoBar;
+      const shell = document.querySelector('.shell');
+      if (shell) shell.classList.toggle('who-no-bar', hideWhoBar);
+    }
+    els.inlineNext.forEach((btn) => {
+      const whoBtn = Boolean(btn.closest('[data-step="who"]'));
+      btn.hidden = onReview || (whoBtn && !customGo);
+    });
+    if (els.body.classList.contains('screen-app') && !els.body.classList.contains('is-typing')) fitShell();
 
     const label = nextLabel();
     const blocked = nextBlocked();
@@ -2564,7 +2570,7 @@
       els.reviewCard.appendChild(row);
     };
 
-    addRow('מופיעים', currentName() || '—', 'who');
+    addRow('שם', currentName() || '—', 'who');
     if (!Draft.ok || sendAnyway) {
       const warn = document.createElement('p');
       warn.className = 'draft-warn';
@@ -2603,14 +2609,13 @@
       hintActive = true;
       const host = stepEl(step);
       const btn = host && host.querySelector('.inline-next');
-      if (btn) {
+      if (btn && !btn.hidden) {
         const lab = btn.querySelector('.inline-next-label');
         if (lab) lab.textContent = text;
         punch(btn);
       } else {
-        punch(els.stepNext);
-        els.stepHint.textContent = text;
-        els.stepHint.hidden = false;
+        punch(els.nameInput);
+        showMsg(els.formMsg, text);
       }
       if (hintInlineT) clearTimeout(hintInlineT);
       hintInlineT = setTimeout(() => {
@@ -2619,6 +2624,11 @@
         if (els.stepHint) els.stepHint.hidden = true;
         renderNav({ force: true });
       }, 2500);
+      return;
+    }
+    if (els.submitBar.hidden || (els.stepNext.hidden && els.submitBtn.hidden)) {
+      punch(step === 'who' ? els.nameInput : els.formMsg);
+      showMsg(els.formMsg, text);
       return;
     }
     punch(els.stepNext.hidden ? els.submitBtn : els.stepNext);
@@ -2998,7 +3008,7 @@
       uploadId: a.id,
       senderName: a.name,
       message: a.message,
-      memberIds: a.memberIds || [],
+      memberIds: Array.isArray(a.memberIds) ? a.memberIds.slice(0, 1) : [],
       customName: a.customName || ''
     };
     if (a.media) {
@@ -3540,9 +3550,9 @@
     try {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        selectedMembers = parsed.map((id) => ROSTER.find((m) => m.id === id)).filter(Boolean);
-        selectedMembers.sort((a, b) => rosterIndex(a.id) - rosterIndex(b.id));
+        selectedMembers = keepOneRoster(parsed);
         els.nameInput.value = '';
+        persistPeople();
       } else if (parsed && parsed.custom) {
         selectedMembers = [];
         els.nameInput.value = String(parsed.custom);
@@ -3573,8 +3583,7 @@
   function applyDraftPeople(draft) {
     if (!draft) return;
     if (Array.isArray(draft.memberIds) && draft.memberIds.length) {
-      selectedMembers = draft.memberIds.map((id) => ROSTER.find((m) => m.id === id)).filter(Boolean);
-      selectedMembers.sort((a, b) => rosterIndex(a.id) - rosterIndex(b.id));
+      selectedMembers = keepOneRoster(draft.memberIds);
       els.nameInput.value = '';
     } else if (draft.customName) {
       selectedMembers = [];
@@ -3589,8 +3598,8 @@
       name: currentName(),
       message: draft.message || '',
       media,
-      memberIds: Array.isArray(draft.memberIds) ? draft.memberIds.slice() : [],
-      customName: draft.customName || '',
+      memberIds: sortedIds(),
+      customName: customName() || draft.customName || '',
       hasNote: String(draft.parts || '').indexOf('n') >= 0,
       hasMedia: String(draft.parts || '').indexOf('m') >= 0,
       members: selectedMembers.slice()
@@ -3624,6 +3633,7 @@
     restoreMedia(draft);
     if (draft.uploadId) uploadId = draft.uploadId;
     persistPeople();
+    flushDraft();
     refresh();
     syncNameRow();
 

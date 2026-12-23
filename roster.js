@@ -10,7 +10,7 @@ window.CAPSULE_CONFIG = {
 
   // 22MB וידאו ≈ 29.3MB אחרי Base64, מתחת לתקרת השרת (30MB)
   MAX_VIDEO_MB: 22,
-  MAX_TAGS: 8,
+  MAX_TAGS: 1,
   MAX_IMAGE_DIM: 1600,
   IMAGE_QUALITY: 0.82,
 

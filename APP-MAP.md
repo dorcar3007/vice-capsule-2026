@@ -10,7 +10,7 @@ Indexed: 2026-12-23. Site root = this folder. Server = `../vice-capsule-server`.
 
 ## 1. Purpose and date freeze
 
-Hebrew RTL GTA-Vice-themed time capsule for a platoon. Guests enter a passcode from a physical sign, pick a name, attach photo/video and/or a message, upload to Google Drive via Apps Script.
+Hebrew RTL GTA-Vice-themed time capsule for a platoon. Guests enter a passcode from a physical sign, pick one person (or one custom name), attach photo/video and/or a message, upload to Google Drive via Apps Script. One send writes one folder.
 
 - Event night: **Dec 24, 2026**. Reopen story: **Dec 2041**. HUD: `HUD_LABEL` `Vice Capsule · 24.12.26` (`roster.js:9`).
 - Live site: `https://dorcar3007.github.io/vice-capsule-2026/` (`index.html:15`).
@@ -35,7 +35,7 @@ Deploy rules:
 
 - Pages files at branch root. Filename must be lowercase `style.css` (`README-ASSETS.md:39`).
 - Apps Script: Manage deployments → Edit → **New version**. Never **New deployment** (new `/exec` URL breaks the site) (`Code.gs:8-9`, `README-ASSETS.md:32`).
-- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=16` on `style.css` (`index.html:27`), `roster.js` (`index.html:277`), `app.js` (`index.html:278`).
+- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=17` on `style.css` (`index.html:27`), `roster.js` (`index.html:277`), `app.js` (`index.html:278`).
 
 `SCRIPT_URL` (only full paste in this map):
 
@@ -50,9 +50,9 @@ Deploy rules:
 | File | Lines | Owns |
 |---|---|---|
 | `index.html` | 280 | Markup, CSP, OG tags, every DOM id, load order, `?v=` |
-| `roster.js` | 93 | `window.CAPSULE_CONFIG` (incl. `MAX_TAGS` 8), `PLATOON_ROSTER`, `MESSAGE_PROMPTS`, `LOADING_PHRASES` |
-| `app.js` | 3640 | All client behavior: gate, 4-step form, multi-select, IndexedDB draft, resume, media, upload, overlays, audio, stage |
-| `style.css` | 1125 | Fonts, tokens, layout, screens, steps, overlays, motion |
+| `roster.js` | 93 | `window.CAPSULE_CONFIG` (incl. `MAX_TAGS` 1), `PLATOON_ROSTER`, `MESSAGE_PROMPTS`, `LOADING_PHRASES` |
+| `app.js` | 3650 | All client behavior: gate, 4-step form, single-select, IndexedDB draft, resume, media, upload, overlays, audio, stage |
+| `style.css` | 1128 | Fonts, tokens, layout, screens, steps, overlays, motion |
 | `README-ASSETS.md` | 103 | Asset swap, Apps Script deploy, Pages, freeze, device checklist |
 | `assets/**` | brand, fonts, grain, unused bg SVGs, 15 WebP busts + 15 face crops | Static media; see §15 |
 
@@ -61,14 +61,14 @@ Deploy rules:
 | File | Lines | Owns |
 |---|---|---|
 | `Code.gs` | 618 | Auth, lock, per-person folders, resumable writes, status, throttles, limits |
-| `test_code_gs.js` | 557 | Node harness with mocked Google services, folder-level Drive mocks |
+| `test_code_gs.js` | 542 | Node harness with mocked Google services, folder-level Drive mocks |
 | `make_assets.py` | 236 | Placeholder SVG/raster writer into `../main/assets/`. Do not run unless asked. |
 
 ---
 
 ## 4. Load order and global contract
 
-`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=16` then `app.js?v=16`** at end of body (`index.html:277-278`). `app.js` is an IIFE (`app.js:1`) and reads:
+`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=17` then `app.js?v=17`** at end of body (`index.html:277-278`). `app.js` is an IIFE (`app.js:1`) and reads:
 
 | Global | Set in | Read in `app.js` |
 |---|---|---|
@@ -148,13 +148,13 @@ Steps: `who` → `media` → `say` → `review`. Only the current `.step` is sho
 | `diceBtn` | 173 | Prompt into placeholder | no | click |
 | `messageInput` | 177 | Message, maxlength 4000 | no | input clears `uploadId` |
 | `reviewCard` | 187 | Summary rows + ערוך | built when step is `review` | `renderReview` `app.js:1592` |
-| `submitBar` | 195 | Sticky thumb bar | **hidden** | `setScreen` shows it on app; `body.is-typing` hides it |
+| `submitBar` | 195 | Sticky thumb bar | **hidden** | `setScreen` shows it on app; on `who` `renderNav` hides it unless the identity is a non-empty custom name; `body.is-typing` hides it |
 | `stepHint` | 197 | Blocked-next hint pill | **hidden** | `hint` `app.js:1650` |
 | `stepBack` | 198 | חזרה | hidden on `who` | click → `goStep(prevStep())` |
-| `stepNext` | 199 | Main next/skip button | hidden on `review` | click → `onNext` `app.js:1580` |
+| `stepNext` | 199 | Main next/skip button | hidden on `review`, and on `who` unless a custom name is typed | click → `onNext` |
 | `submitBtn` | 202 | Send (`נעל בקפסולה`) | **hidden** until `review` | click `submitUpload` |
 
-No id: `.inline-next` (one under `#nameInput`, one under `#messageInput`). Shown only while `body.is-typing`. Same label as `#stepNext`.
+No id: `.inline-next` (one under `#nameInput`, one under `#messageInput`). Shown only while `body.is-typing`. Same label as `#stepNext`. The who-step button stays hidden unless the identity is a non-empty custom name.
 
 ### Overlays / layers
 
@@ -280,7 +280,7 @@ Comment `roster.js:11-12`: 22MB video ≈ 29.3MB Base64, under server 30MB-ish c
 | Var | Line | Role |
 |---|---|---|
 | `pass` | 675 | Uppercased passcode; from `STORE_KEYS.PASS` |
-| `selectedMembers` | 1016 | Roster objects in roster order, max `MAX_TAGS` (8). Empty means the name field is a custom name. |
+| `selectedMembers` | 1016 | Zero or one roster object. Empty means the name field is a custom name. |
 | `media` | 677 | `{ file, kind, type, name, url, origSize }` or `null` |
 | `mediaSeq` | 678 | Stale `handleFile` guard |
 | `undoStash` / `undoTimer` | 679-680 | 4s undo |
@@ -308,14 +308,14 @@ Comment `roster.js:11-12`: 22MB video ≈ 29.3MB Base64, under server 30MB-ish c
 | `gateLive` / `gateBoxAnim` / `gateHandoffT` | ~1153 | Gate ArtLoop running / box fade-out on leaving / 1500ms hand-off fallback |
 | `stageGeo` | ~1218 | Gate geometry (`H`, `vh`, `vw`, panel top, HUD bottom) used by `frameFor` / `fitGateArt` |
 
-`currentName()` `app.js:1052`: tagged roster names joined with `, `, or the trimmed custom `#nameInput` when no chip is on. `sortedIds()` is the POST `memberIds` list.
+`currentName()`: the one selected roster name, or the trimmed custom `#nameInput` when no chip is on. `sortedIds()` is the POST `memberIds` list and holds at most one id.
 
 ### localStorage (`STORE_KEYS` `app.js:10-15`)
 
 | Key | Value | Reload restores |
 |---|---|---|
 | `vice_capsule_pass_2026` | uppercased code | If present, boot **skips gate** (`app.js:2196`) without re-verify |
-| `vice_capsule_ids_2026` | JSON id array, or `{ "custom": "..." }` | Restored by `restorePeople` `app.js:3529`. Old `vice_capsule_name_2026` is migrated once, then deleted. |
+| `vice_capsule_ids_2026` | JSON id array of at most one id, or `{ "custom": "..." }` | Restored by `restorePeople`. Extra stored ids keep the first valid roster id only. Old `vice_capsule_name_2026` is migrated once, then deleted. |
 
 IndexedDB `vice_capsule_draft_2026`, store `draft`, key `current` (`Draft` `app.js:1078`): `memberIds`, `customName`, `message`, media `blob` + `meta`, `uploadId`, `inFlight`, `parts`. The passcode is never stored there. Cleared only on Mission Passed, Another one, and Pass the phone.
 | `vice_capsule_muted_2026` | `'1'` / `'0'` | `Sound` init `app.js:144` |
@@ -327,8 +327,8 @@ IndexedDB `vice_capsule_draft_2026`, store `draft`, key `current` (`Draft` `app.
 
 | Action | Pass | Name | Stars | Media/message |
 |---|---|---|---|---|
-| **Another one** (`goAnother` `app.js:2104`) | keep | keep | keep | already cleared by `onPassed`; lands on `media` |
-| **Pass the phone** (`goPassPhone` `app.js:2110`) | keep | clear + `store.del(NAME)` | reset to 0 | cleared; lands on `who`; placeholder `NAME_PH.cards` |
+| **Another one** (`goAnother` `app.js:2104`) | keep | keep the one person | keep | already cleared by `onPassed`; lands on `media` |
+| **Pass the phone** (`goPassPhone` `app.js:2110`) | keep | clear the one person + `store.del(NAME)` | reset to 0 | cleared; lands on `who`; placeholder `NAME_PH.cards` |
 | **Reload** | restore; app if stored | restore; boot `applyStep('media')` if name saved else `'who'` | restore | lost |
 
 ---
@@ -353,7 +353,8 @@ Gate art hand-off (setScreen → stopGateArt / startGateArt)
               first gate character appears at full opacity (instantFirst)
 
 Step nav
-  #stepNext / .inline-next / name Enter / chip 350ms → onNext()
+  chip / dropdown / exact alias → pickMember → onNext() immediately
+  custom name: #stepNext / who-step .inline-next / name Enter → onNext()
   #stepBack → goStep(prevStep())  // no history.back
   Phone back / iPhone edge swipe → popstate; same as חזרה except on who the next press leaves
   Guard history: armGuard() is the only pushState/replaceState. Root + one {guard:true} entry.
@@ -379,13 +380,13 @@ Mute: click `#muteBtn` → `Sound.setMuted` persists; `body.is-muted` swaps icon
 
 ## 10. Identity / roster UI
 
-- Chips: one per `ROSTER` member, tap toggles `aria-pressed`. No auto-advance. Cards layout when `ROSTER.length > 8` (no `מישהו אחר` card). Rows layout keeps that card (`renderChips` `app.js:1696`).
+- Chips: one per `ROSTER` member, tap selects that person (`aria-pressed`) and immediately calls `onNext()`. Tapping the already-selected card advances again and does not deselect. Cards layout when `ROSTER.length > 8` (no `מישהו אחר` card). Rows layout keeps that card.
 - `buildAvatar` (`app.js:1223`): `member.avatar` or `CFG.SILHOUETTE`. With an avatar, `frameFace` applies the optional `face: { x, y, zoom }` (crop point in % that lands at 50% across / 42% down the circle; zoom about that point; default `{ 50, 42, 1 }` = no change). Silhouette (turgeman, or a 404) never gets a transform.
-- Step 1 fit (`fitCards` `app.js:974`): on resize and on entering `who`, cards shrink from 84px toward the 64px floor until the panel fits between the HUD and the bar. At the floor nothing else gives way, so a too-short screen still scrolls the page (320×568 is 60.1px short).
-- `toggleMember` (`app.js:1774`): the only way to add or remove a person. Chip, dropdown, and exact alias match all go through it. A 9th person is refused with `MSG.MAX_TAGS`. Toggle-on clears the search field and calls `Stage.takeStage`. Boot restore does not.
+- Step 1 fit (`fitCards`): on resize and on entering `who`, cards shrink from 84px toward the 64px floor until the panel fits. On a roster pick the action bar is hidden, so 390×844, 375×667, 360×780 and 320×568 keep 4 columns with no extra scroll (320×568 cards sit at 68px).
+- `pickMember`: the only way to select a roster person. Chip, dropdown, and exact alias match all go through it. Selecting replaces any previous person, clears the search field, calls `Stage.takeStage`, then `onNext()` on step `who`. Boot restore, Another one, draft restore, and Pass the phone do not call `onNext()`. A stored or draft `memberIds` list with more than one id keeps the first valid roster id only.
 - `findMember` (`app.js:1058`): exact case-insensitive match on `name` or any `alias`.
-- Dropdown (`renderDropdown` `app.js:1800`): substring match. Choosing an item toggles that person.
-- Custom name: only when no chip is selected. Turning a chip on clears a typed custom name.
+- Dropdown: substring match. Choosing an item selects that person and advances.
+- Custom name: only when no chip is selected. Picking a chip clears a typed custom name. Typing a non-alias while a roster person is selected clears that selection. Custom name still needs Continue or Enter.
 - Cards layout (`ROSTER.length > 8`): search always visible, placeholder `חיפוש או שם אחר…`. Rows layout keeps the other-name card and placeholder `כתוב את השם שלך`.
 - Name change while not sending clears `uploadId` (`onNameChanged` `app.js:973`).
 - `nameInput` maxlength 40 matches server `MAX_NAME_CHARS`.
@@ -487,8 +488,8 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 | `MAX_DAILY_BYTES` | 16 | 6 GiB per Jerusalem calendar day |
 | `MAX_MESSAGE_CHARS` | 17 | 4000 (site textarea matches) |
 | `MAX_NAME_CHARS` | 20 | 40 (site name input matches) |
-| `MAX_TAGS` | 21 | 8 ids per send |
-| `USE_MAKE_COPY` | 22 | `false` until the 8-folder timing says otherwise |
+| `MAX_TAGS` | 21 | 1 id per send |
+| `USE_MAKE_COPY` | 22 | `false`; a valid send has one folder, so this never creates a second copy |
 | `MAX_BODY_CHARS` | 23 | Base64 ceiling + 64KiB |
 | `PENDING_TTL_SEC` | 24 | 1200, refreshed before each Drive write |
 | `SAVED_CACHE_SEC` | 25 | 21600 |
@@ -522,7 +523,7 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 7. `id8_(uploadId)` else `BAD_REQUEST`.
 8. If `fileData`: estimate bytes, `TOO_BIG`; `resolveMime_`; `sniffOk_` else `BAD_TYPE`.
 9. No message and no file → `EMPTY`.
-10. `resolveFolders_`: non-empty `memberIds` must be 1–8 unique allowlist ids; else `customName` → `_other`; else v15 `senderName` alias match, unmatched → `_other`. Folder keys are stored sorted.
+10. `resolveFolders_`: non-empty `memberIds` must be exactly one unique allowlist id (length > 1 → `BAD_REQUEST`); else `customName` → `_other`; else v15 `senderName` alias match, unmatched → `_other`. Folder keys are stored sorted.
 11. `LockService.tryLock(20000)` else `SLOW_DOWN`.
 12. Inside lock: complete record → `dup:true`; pending → `PENDING`; stale `r` with no pending is refunded with `day = max(0, day - r)`; reserve `s × folders still missing media`; set `pending_<id8>`.
 13. After the lock, write each missing note/media into each folder. `hasFile_` skips a name that already exists. Pending is refreshed before each write. `USE_MAKE_COPY` may copy later media files from the first written file.
@@ -550,7 +551,7 @@ Prefix: `yyyy-MM-dd_HH-mm-ss_<id8>_<server member name or cleaned custom name>` 
 | Nightly bytes | none (UI on `FULL`) | `MAX_DAILY_BYTES` 6GB; text-only still allowed |
 | Message | textarea 4000 | `MAX_MESSAGE_CHARS` 4000 |
 | Name | input 40 | `MAX_NAME_CHARS` 40; empty custom → `'Anonymous'` |
-| People per send | `MAX_TAGS` 8 | `MAX_TAGS` 8 |
+| People per send | `MAX_TAGS` 1 | `MAX_TAGS` 1 |
 | Pass length gate UI | client rejects `< 3` chars | `isOpen_` needs `>= 6` |
 
 Daily counter key: `bytes_yyyyMMdd` in Script Properties. Upload record: `u_<id8>` JSON `{f,p,t,L,s,r,d}` (legacy sends may still be the string `n` / `nm`). Folder ids: `fold_<key>`. Cache: `saved_<id8>`, `pending_<id8>`, `rl_<bucket>_<window>`.
@@ -623,7 +624,7 @@ Do not run `make_assets.py`. It overwrites `og.jpg` and `icon-180.png`. Platoon 
 
 **After UI / JS / CSS change**
 
-1. Bump `?v=` on `style.css`, `roster.js`, and `app.js` in `index.html` (`README-ASSETS.md:36`). Current: `15`.
+1. Bump `?v=` on `style.css`, `roster.js`, and `app.js` in `index.html` (`README-ASSETS.md:36`). Current: `17`.
 2. Wait for Pages cache (~10 min) or hard refresh on the live URL.
 3. Update this map + `.cursor/rules/app-map.mdc` if ids, functions, limits, or flows moved.
 
@@ -655,6 +656,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | Step flow / back button | §5 app form; §9; `goStep` `app.js:2096`; `onNext` `app.js:2357`; `armGuard` `app.js:2064`; popstate `app.js:2788` | step functions; HTML step ids | `navLock`, `returnTo`, `preparing`, `canLeave` | Mirror every step into history; `history.back()` from `#stepBack` |
 | Gate character size / position / motion / hand-off | §16 gate art; §9 hand-off; `ArtLoop` `app.js:425`; `placeGateArt` `app.js:1141`; `startGateArt` / `stopGateArt` `app.js:1173-1190`; `fitGateArt` `app.js:1256`; `GATE_ART` `roster.js:24` | `GATE_ART` knobs (`SIZE`, `LIFT_PX`, motion) | loading must stay identical (shared `ArtLoop`; loading passes no `place` / `instantFirst`); cover rule; 0 rAF on gate idle | Re-fit per frame or per character; move the box while a character is on screen; give Stage the gate again |
 | Step 1 does not fit / card size / face off-centre | §10; `fitCards` `app.js:1291`; `.panel.is-who` `style.css:567`; member `face` + `frameFace` `app.js:1534` | `CARD_MIN` floor, `.panel.is-who` spacing, or the member's `face` | 320×568 shortfall, `is-typing`, scroll proof at 320/360/390/430 | Adding a scroll; per-frame resizing; regenerating crops |
+| Single-select / chip tap advances | §10; `pickMember`; `renderNav`; `CAPSULE_CONFIG.MAX_TAGS` 1; server `MAX_TAGS` | `pickMember`, `keepOneRoster`, who-step Continue visibility | custom name still needs Continue/Enter; boot restore does not auto-advance; payload `memberIds` 0 or 1 | Reintroduce multi-select; 350ms timer; send 2+ ids |
 | Add/rename platoon member | `PLATOON_ROSTER` `roster.js:55`; `renderChips` `app.js:1567` | `roster.js` member object | aliases, `photo`, `avatar`, `findMember`, bump `?v=` | Invent photo URLs |
 | Add member photos or backgrounds | §7 photo rule; §15; `README-ASSETS.md` | put files under `assets/`; set `photo` / `avatar` or `BG_*` | stage preload skips `''`; bump `?v=` | Fallback URLs; stage members without files |
 | Upload fails / retry / duplicate files | §12; `submitUpload` / `resumeSend` / `postUpload` / `pollStatus`; server record + `dup` | retry keeps `uploadId` and stored people; server `hasFile_` | Refresh mid-send resumes; Mission Failed and Still Saving both call `resumeSend`; fail back → review | New UUID on retry; New deployment |
@@ -685,7 +687,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | Line | Node | Purpose |
 |---|---|---|
 | 5 | CSP meta | connect-src Apps Script |
-| 27 | `style.css?v=16` | CSS load |
+| 27 | `style.css?v=17` | CSS load |
 | 29 | `body.screen-gate` | Initial screen class |
 | 32-44 | SVG symbols | Icon sprite |
 | 48-63 | `.scene` | Backdrop, one-lane stage, `#gateArt` box (54-57), scrim, flash |
@@ -698,7 +700,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | 233-252 | `#passedScreen` | Success overlay, sender hero |
 | 255-265 | `#outcomeScreen` | Fail / still saving |
 | 268-271 | `#rotateLayer` | Rotate phone |
-| 277-278 | `roster.js` then `app.js` `?v=16` | Script load order |
+| 277-278 | `roster.js` then `app.js` `?v=17` | Script load order |
 
 ### `app.js` — every function / major const
 

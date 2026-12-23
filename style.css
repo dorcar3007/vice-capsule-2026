@@ -588,7 +588,10 @@ button.step-seg { cursor: pointer; }
 .name-row { position: relative; }
 .chips.is-cards + .name-row .field { min-height: 48px; }
 
-/* Step 1 fits between the bars: compact stepper row (the bar itself is unchanged), no sender line, tight title */
+/* Step 1: compact stepper row, no sender line, tight title. The action bar is hidden unless a custom name needs Continue. */
+body.screen-app .shell.who-no-bar {
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
 .panel.is-who .stepper { margin-bottom: 0; }
 .panel.is-who .step-seg { min-height: 32px; padding: 0; }
 .panel.is-who button.step-seg::after {
