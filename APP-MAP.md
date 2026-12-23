@@ -35,7 +35,7 @@ Deploy rules:
 
 - Pages files at branch root. Filename must be lowercase `style.css` (`README-ASSETS.md:39`).
 - Apps Script: Manage deployments → Edit → **New version**. Never **New deployment** (new `/exec` URL breaks the site) (`Code.gs:8-9`, `README-ASSETS.md:32`).
-- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=17` on `style.css` (`index.html:27`), `roster.js` (`index.html:277`), `app.js` (`index.html:278`).
+- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=18` on `style.css` (`index.html:27`), `roster.js` (`index.html:293`), `app.js` (`index.html:294`).
 
 `SCRIPT_URL` (only full paste in this map):
 
@@ -49,26 +49,26 @@ Deploy rules:
 
 | File | Lines | Owns |
 |---|---|---|
-| `index.html` | 280 | Markup, CSP, OG tags, every DOM id, load order, `?v=` |
-| `roster.js` | 93 | `window.CAPSULE_CONFIG` (incl. `MAX_TAGS` 1), `PLATOON_ROSTER`, `MESSAGE_PROMPTS`, `LOADING_PHRASES` |
-| `app.js` | 3650 | All client behavior: gate, 4-step form, single-select, IndexedDB draft, resume, media, upload, overlays, audio, stage |
-| `style.css` | 1128 | Fonts, tokens, layout, screens, steps, overlays, motion |
-| `README-ASSETS.md` | 103 | Asset swap, Apps Script deploy, Pages, freeze, device checklist |
+| `index.html` | 296 | Markup, CSP, OG tags, every DOM id, load order, `?v=` |
+| `roster.js` | 97 | `window.CAPSULE_CONFIG` (incl. `MAX_TAGS` 1, `MAX_FILES` 6, `MAX_VIDEOS` 2, `MAX_BATCH_BYTES` 48MB), `PLATOON_ROSTER`, `MESSAGE_PROMPTS`, `LOADING_PHRASES` |
+| `app.js` | 4238 | All client behavior: gate, 4-step form, single-select, camera overlay, multi-file strip, IndexedDB draft v2, batch resume, overlays, audio, stage |
+| `style.css` | 1146 | Fonts, tokens, layout, screens, steps, overlays, camera, motion |
+| `README-ASSETS.md` | 112 | Asset swap, Apps Script deploy, Pages, freeze, device checklist |
 | `assets/**` | brand, fonts, grain, unused bg SVGs, 15 WebP busts + 15 face crops | Static media; see §15 |
 
 ### Server (`vice-capsule-server/`)
 
 | File | Lines | Owns |
 |---|---|---|
-| `Code.gs` | 618 | Auth, lock, per-person folders, resumable writes, status, throttles, limits |
-| `test_code_gs.js` | 542 | Node harness with mocked Google services, folder-level Drive mocks |
+| `Code.gs` | 885 | Auth, lock, per-person folders, batch writes, status, throttles, limits |
+| `test_code_gs.js` | 711 | Node harness with mocked Google services, folder-level Drive mocks |
 | `make_assets.py` | 236 | Placeholder SVG/raster writer into `../main/assets/`. Do not run unless asked. |
 
 ---
 
 ## 4. Load order and global contract
 
-`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=17` then `app.js?v=17`** at end of body (`index.html:277-278`). `app.js` is an IIFE (`app.js:1`) and reads:
+`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=18` then `app.js?v=18`** at end of body (`index.html:293-294`). `app.js` is an IIFE (`app.js:1`) and reads:
 
 | Global | Set in | Read in `app.js` |
 |---|---|---|
@@ -132,19 +132,16 @@ Steps: `who` → `media` → `say` → `review`. Only the current `.step` is sho
 | `nameRow` | 122 | Search field host | visible in cards layout | `syncNameRow` `app.js:883` |
 | `nameInput` | 124 | Name search, maxlength 40, Enter = next | no | identity handlers; Enter → `onNext` |
 | `nameDropdown` | 126 | Alias matches | **hidden** | `renderDropdown` |
-| `preview` | 130 | Attachment card, above the tiles | **hidden** | `renderPreview` / `setMedia` |
-| `previewMedia` | 133 | 72×90 thumb host | no | `buildMediaNode`; video thumb tap toggles play |
-| `previewPlay` | 134 | Play glyph on a video thumb | **hidden** | `setPreviewPlaying` |
-| `previewDur` | 137 | Duration badge | **hidden** | video `loadedmetadata` |
-| `previewKind` | 140 | `תמונה מצורפת` / `סרטון מצורף` | no | `paintPreviewMeta` |
-| `previewText` | 141 | Meta line (`101KB` or `0:12 · 14MB`) | no | `mediaLabel` |
-| `removeMediaBtn` | 143 | 44px round remove, `aria-label` הסר | no | `removeMedia` |
-| `undoBar` | 145 | 4s undo | **hidden** | `removeMedia` / `finalizeUndo`; leaving `media` finalizes |
-| `undoBtn` | 147 | Restore media | no | `undoRemove` |
-| `mediaTiles` | 151 | Three tiles; `.is-compact` after media | no | `.is-disabled` while sending |
-| `photoInput` | 160 | `image/*`, no `capture` (front or rear camera, or gallery via the OS picker) | visually hidden `.file-input` | `handleFile` |
-| `videoInput` | 165 | `video/*`, no `capture` | visually hidden | `handleFile` |
-| `galleryInput` | 163 | `image/*,video/*` | visually hidden | `handleFile` |
+| `preview` | 134 | Strip host above the tiles | **hidden** | `renderPreview` |
+| `previewCount` | 135 | `תמונה מצורפת` / `N קבצים מצורפים` | no | `renderPreview` |
+| `mediaStrip` | 136 | Horizontal thumbs; tap enlarges | no | `renderPreview` |
+| `undoBar` | 138 | 4s undo | **hidden** | `removeMediaAt` / `finalizeUndo`; leaving `media` finalizes |
+| `undoBtn` | 140 | Restore the removed item | no | `undoRemove` |
+| `discardBatchBtn` | 143 | Discard after a saved part | **hidden** | `discardBatch` |
+| `mediaTiles` | 145 | צלם / סלפי / סרטון / גלריה; `.is-compact` after media | no | `.is-disabled` while sending |
+| `shotBtn` / `selfieBtn` / `videoBtn` | 146-157 | In-app camera buttons | no | `openCamera` |
+| `galleryInput` | 159 | Native `image/*,video/*`; `multiple` only after GET `batch:true` | stretched over the gallery tile | `enqueueFiles` |
+| `photoInput` / `selfieInput` / `videoInput` | 164-166 | Native `capture` fallbacks, 1×1, `aria-hidden` | visually hidden | `fallbackPicker` → `handleFile` |
 | `diceBtn` | 173 | Prompt into placeholder | no | click |
 | `messageInput` | 177 | Message, maxlength 4000 | no | input clears `uploadId` |
 | `reviewCard` | 187 | Summary rows + ערוך | built when step is `review` | `renderReview` `app.js:1592` |
@@ -178,7 +175,11 @@ No id: `.inline-next` (one under `#nameInput`, one under `#messageInput`). Shown
 | `outcomeAction` | 236 | Retry / Check again | no | saving → `checkAgain`; else `submitUpload` |
 | `outcomeActionLabel` | 237 | Button label | no | `showOutcome` |
 | `outcomeBack` | 239 | Back to form | no | `backToForm`: instant `goStep('review')` under the opaque overlay, then `closeOverlays` |
-| `rotateLayer` | 244 | Portrait lock | **hidden** | `checkOrientation` |
+| `rotateLayer` | 288 | Portrait lock | **hidden** | `checkOrientation`; closes camera tracks |
+| `cameraLayer` | 264 | In-app camera dialog | **hidden** | `openCamera` / `closeCamera`; in `OVERLAYS` |
+| `cameraPreview` | 267 | `playsinline muted autoplay` preview | no | `startCamStream` |
+| `enlargeLayer` | 278 | Full-size media from the in-memory URL | **hidden** | `openEnlarge` / `closeEnlarge` |
+| `bootCheck` | 283 | Inert draft-check overlay | **hidden** | boot until `finishBoot` |
 
 ### SVG sprite symbol ids (`index.html:31-43`)
 
@@ -188,7 +189,7 @@ No id: `.inline-next` (one under `#nameInput`, one under `#messageInput`). Shown
 
 ## 6. CSS map
 
-File: `style.css` (1073 lines). App vs gate is `hidden` plus `body.screen-gate` / `body.screen-app`. Radius tokens: `--r-sm` `--r-md` `--r-lg` `--r-xl` `--r-pill`. Motion tokens: `--dur-tap` `--dur-state` `--dur-step` `--dur-scene` `--ease-out` `--spring`.
+File: `style.css` (1146 lines). App vs gate is `hidden` plus `body.screen-gate` / `body.screen-app`. Radius tokens: `--r-sm` `--r-md` `--r-lg` `--r-xl` `--r-pill`. Motion tokens: `--dur-tap` `--dur-state` `--dur-step` `--dur-scene` `--ease-out` `--spring`.
 
 | Section comment | Lines | Styles |
 |---|---|---|
@@ -202,7 +203,8 @@ File: `style.css` (1073 lines). App vs gate is `hidden` plus `body.screen-gate` 
 | Buttons + press | 333-352 | `.btn*`, `.btn-neutral`, `.is-pressed` |
 | Mission + steps | 354-470 | `.mission-row`, `.stepper` (420ms fill, `.is-pulse` halo), `.step` `align-self: start`, `.reveal-item` stagger, `.step.is-cards .step-sub`, `.review-card`, `.link-btn`, `.sender-line` fixed 44px slot on steps 2–4, `hidden` on step 1 (`.is-empty` .55 opacity, `.sender-name` ellipsis) |
 | Chips | 452-580 | rows layout, `.chips.is-cards` cards sized by `--card-h` (84px default, 64px floor) and `--card-k` (0–1: avatar 40→52px, name 12→13px, padding/gap), 4 columns at every width, `.chip::after` ring + check badge fade/scale in, avatar 1.04, `.dropdown`. Step 1 compact header `.panel.is-who` (567-582): stepper row 32px with a 44px transparent `button.step-seg::after` tap area, no stepper margin, title margin 0 0 10px, name field 44px, panel glow `::before` clipped at the panel bottom so `scrollHeight === clientHeight` |
-| Media tiles | 521-641 | tiles, half tiles in a row, `.tiles.is-compact`, `.attach-card`, undo |
+| Media tiles | 625-745 | 2×2 tiles, gallery `.file-input` stretched over the tile, `.file-input-fallback` 1×1, `.tiles.is-compact` 4 columns, `.media-strip` / `.media-thumb`, undo |
+| Camera / enlarge / boot | 1002-1018 | `.camera`, `.camera-preview`, `.enlarge`, `.boot-check` |
 | Submit | 643-730 | `.submit-bar`, `.is-blocked`, `.submit-btn.is-sending`, 6s button shine (`::after`, ready only), typing mode |
 | BUSTED | 683-696 | `.busted` |
 | Overlays | 766-885 | `.overlay`, opaque `var(--bg)` backgrounds, centred `.passed` group (`--passed-hero-glow` 0.24 at the top of the section), `.passed.is-entering` stagger (hero 0, title 150ms, summary 450ms, actions 600ms) + `::before` glow, `.passed-hero-box::before` static radial pink glow behind head+shoulders (`z-index: -1` inside an isolated box, fades in 600ms with the hero; hidden with the box when there is no art), `.passed-line`, `.outcome.is-entering` title slam, saving mode |
@@ -229,7 +231,11 @@ Body classes JS toggles: `screen-gate`, `screen-app` (`setScreen`), `is-muted` (
 | `BG_LANDSCAPE` | `''` | Same | same |
 | `SILHOUETTE` | `assets/brand/silhouette.svg` | Chip avatar when `avatar` empty | `buildAvatar` `app.js:1223` |
 | `HUD_LABEL` | `Vice Capsule · 24.12.26` | HUD string | boot `app.js:2182` |
-| `MAX_VIDEO_MB` | `22` | Client max for video **and** converted images | `maxBytes` `app.js:1071` |
+| `MAX_VIDEO_MB` | `22` | Client max for video **and** converted images | `maxBytes` `app.js:1969` |
+| `MAX_FILES` | `6` | Client file cap | `maxFiles` |
+| `MAX_VIDEOS` | `2` | Client video cap | `maxVideos` |
+| `MAX_BATCH_BYTES` | `48MB` | Sum of decoded files in one send | `maxBatchBytes` |
+| `MAX_RECORD_MS` | `12000` | In-app video auto-stop | `camShutter` |
 | `MAX_IMAGE_DIM` | `1600` | Longest edge after JPEG convert | `toJpeg` |
 | `IMAGE_QUALITY` | `0.82` | canvas JPEG quality | `toJpeg` |
 | `VERIFY_TIMEOUT_MS` | `12000` | Gate `action=verify` | gate submit |
@@ -317,7 +323,8 @@ Comment `roster.js:11-12`: 22MB video ≈ 29.3MB Base64, under server 30MB-ish c
 | `vice_capsule_pass_2026` | uppercased code | If present, boot **skips gate** (`app.js:2196`) without re-verify |
 | `vice_capsule_ids_2026` | JSON id array of at most one id, or `{ "custom": "..." }` | Restored by `restorePeople`. Extra stored ids keep the first valid roster id only. Old `vice_capsule_name_2026` is migrated once, then deleted. |
 
-IndexedDB `vice_capsule_draft_2026`, store `draft`, key `current` (`Draft` `app.js:1078`): `memberIds`, `customName`, `message`, media `blob` + `meta`, `uploadId`, `inFlight`, `parts`. The passcode is never stored there. Cleared only on Mission Passed, Another one, and Pass the phone.
+IndexedDB `vice_capsule_draft_2026` v2, store `draft`, key `current` (`Draft` `app.js:1117`): `memberIds`, `customName`, `message`, `items[]` (`id,name,type,kind,size,blob,lastModified`), `uploadId`, `inFlight`, `parts`, `savedParts`, `partIndex`, `partCount`. v1 `blob`+`meta` migrates to one item. The passcode is never stored there. Cleared only on Mission Passed, Another one, Pass the phone, and discard.
+| `vice_capsule_inflight_2026` | `uploadId` | Set when send starts; cleared on Mission Passed, Another one, Pass the phone, and discard. If IndexedDB times out and this flag is set, boot stays inert on `#bootCheck`. |
 | `vice_capsule_muted_2026` | `'1'` / `'0'` | `Sound` init `app.js:144` |
 | `vice_capsule_count_2026` | number | stars `app.js:685` |
 
@@ -395,18 +402,18 @@ Mute: click `#muteBtn` → `Sound.setMuted` persists; `body.is-muted` swaps icon
 
 ## 11. Media pipeline
 
-Inputs (`index.html:153-163`): photo camera, video camera, gallery. `change` reads first file, resets input value, `handleFile` (`app.js:1233`).
+Step 2: צלם / סלפי / סרטון open the in-app camera (`openCamera` `app.js:4026`). Permission or `getUserMedia` failure uses hidden `capture` inputs. Gallery stays native. `enqueueFiles` is sequential. Gallery duplicate key is `name+size+lastModified`. Without GET `batch:true`, gallery stays single-file and a second file is rejected with `MSG.BATCH_WAIT`. Codec suffixes are stripped in `normalizeType`.
 
 | Step | Function | Behavior |
 |---|---|---|
 | Type | `detectType` `app.js:1060` | `file.type`, aliases, else extension via `EXT_MIME` |
 | Allow | `ALLOWED` `app.js:1054` | jpeg/png/webp/heic/heif/gif + mp4/quicktime/webm/3gpp/matroska |
-| Video | `handleFile` `app.js:1940` | Must be in `ALLOWED`; size `> maxBytes()` reject with ~10s copy; **no transcode** |
+| Video | `handleFile` `app.js:2218` | Must be in `ALLOWED`; size `> maxBytes()` reject with ~10s copy; **no transcode**; cap `MAX_VIDEOS` 2 |
 | Image | `toJpeg` `app.js:1751` | GIF kept. HEIC/HEIF or non-allowed **must** convert to JPEG. Else convert if JPEG smaller. Max dim `MAX_IMAGE_DIM`, quality `IMAGE_QUALITY` |
 | Decode | `decodeImage` `app.js:1073` | `createImageBitmap` + orientation, else `<img>` |
-| Size after | `handleFile` `app.js:1940` | Converted/kept image still capped at `maxBytes()` (same 22MB knob) |
-| Preview | `renderPreview` | Video `duration > 20` appends long-clip hint |
-| Remove | `removeMedia` | 4s undo bar |
+| Size after | `handleFile` `app.js:2218` | Converted/kept image still capped at `maxBytes()` (same 22MB knob); batch sum capped at 48MB |
+| Preview | `renderPreview` | Thumb strip; tap opens `#enlargeLayer` |
+| Remove | `removeMediaAt` | 4s undo bar; blocked after a saved part unless discard |
 | Undo | `undoRemove` | Restores media **and** previous `uploadId` |
 | Reject | `rejectMedia` | `formMsg` + punch `#objMedia` |
 
@@ -424,28 +431,34 @@ Reject messages: `MSG.BAD_TYPE`; video too big uses a dedicated Hebrew string (`
 - `lockForm(true)` disables inputs/chips/tiles. `Stage.pause(true)` fades the pair out for the send.
 - `Wake.acquire` screen wake lock; re-acquire on visible.
 - `beforeunload` if sending (`app.js:1785`).
-- Name/media/message edits clear `uploadId` so a changed payload is a new vault entry.
+- Name/media/message edits clear `uploadId` only before any part is saved. After a saved part, person/message/saved files stay frozen until discard.
+- Multi-file send without live `batch: true` keeps every local file and writes nothing extra.
 
-### POST payload (`postUpload` `app.js:1823`)
+### POST payload (`encodeBody` / `postUpload` `app.js:3223` / `3281`)
 
-Always: `passcode`, `uploadId`, `senderName`, `message`.
+Always: `passcode`, `uploadId`, `senderName`, `message`, `memberIds`, `customName`.
 
-If media: also `fileName`, `mimeType`, `fileData` (raw Base64, no data-URL prefix). Body built by string concat to avoid giant `JSON.stringify` (`app.js:1834-1837`).
+Batch (`GET batch:true`): also `wantNote` 0|1 and `partCount`. Media parts add `partIndex`. Note-only uses `partCount: 0`, `wantNote: 1`, no file, no `partIndex`. Later parts send an empty `message`.
+
+If media: also `fileName`, `mimeType`, `fileData` (raw Base64, no data-URL prefix). Body built by string concat to avoid giant `JSON.stringify`.
 
 POST URL: `SCRIPT_URL?code=<pass>`. No explicit `Content-Type`. `credentials: 'omit'`, `cache: 'no-store'`, `redirect: 'follow'`. Timeouts from CFG.
 
+Legacy (no `partCount`): one file per send, same as before.
+
 ### After POST (`postUpload`)
 
-- `res.ok === true` → `passed` (includes `dup: true`).
+- Batch part `OK` persists `have`/`c` from the body and does **not** poll. Last part or complete `have` waits for status `SAVED`.
+- Legacy `OK` also waits for status `SAVED` before Mission Passed.
 - `res.code` other than `PENDING` → `{ type:'code', code }`.
 - no response and `!navigator.onLine` → `failed` NETWORK.
-- else `pollStatus`.
+- timeout / `PENDING` → `pollStatus`.
 
-### Status poll (`pollStatus` `app.js:1870`)
+### Status poll (`pollStatus` `app.js:3334`) and resume (`resumeSend` / `sendBatch`)
 
-GET `action=status&id=&code=&note=0|1&media=0|1`. Delays: 2s×4 then 4s×5. Only `SAVED` counts as passed. `PENDING` continues. Two `UNKNOWN` without seeing pending → failed UNKNOWN. Two net fails → NETWORK. Exhausted polls: `saving` if saw pending, else failed UNKNOWN.
+GET `action=status&id=&code=&note=0|1&media=0|1`. Only `SAVED` counts as passed. `PENDING` continues. `UNKNOWN` with `have` resumes at `n`, then the lowest missing `m`. Two empty `UNKNOWN`s without pending → failed UNKNOWN. Two net fails → NETWORK. Exhausted polls: `saving` if saw pending, else failed UNKNOWN.
 
-`Still Saving` action = `checkAgain` (`app.js:1969`) which **only polls**, does not POST again. `Mission Failed` action = `submitUpload` (same `uploadId`). Outcome back / phone back on fail → `goStep('review')`.
+Retry and Check again both call `resumeSend`. Outcome back / phone back on fail → `goStep('review')`. Wake lock covers the whole batch inside one `runSend`.
 
 Progress: encode 0–30%, upload estimate, verify 96% (`Progress` `app.js:1704`).
 
@@ -453,8 +466,8 @@ Progress: encode 0–30%, upload estimate, verify 96% (`Progress` `app.js:1704`)
 
 | Server `code` | `ok` | Where client handles | UI |
 |---|---|---|---|
-| `OK` | true | gate `app.js:822`; POST `app.js:1823` | enter app / MISSION PASSED |
-| `OK` + `dup:true` | true | treated as passed | PASSED, no second Drive write |
+| `OK` | true | gate verify; POST | enter app; batch continues until status `SAVED` |
+| `OK` + `dup:true` | true | complete record; client still waits for `SAVED` | PASSED after status, no second Drive write |
 | `BAD_PASS` | false | gate `busted`; send `handleOutcome` | BUSTED vs `MSG.PASS_CHANGED` |
 | `LOCKED` | false | gate `MSG[LOCKED]`; send → gate | `MSG.LOCKED` |
 | `SLOW_DOWN` | false | gate `MSG[SLOW_DOWN]`; send failed overlay | `MSG.SLOW_DOWN` |
@@ -466,7 +479,7 @@ Progress: encode 0–30%, upload estimate, verify 96% (`Progress` `app.js:1704`)
 | `SERVER` | false | failed overlay | `MSG.SERVER` |
 | `PENDING` | false on POST; true on status | POST → poll; status → keep polling | STILL SAVING if polls end pending |
 | `SAVED` | true (status only) | `pollStatus` | MISSION PASSED |
-| `UNKNOWN` | true (status) | poll counter | FAILED if never pending |
+| `UNKNOWN` | true (status) | poll counter; `have` resumes | FAILED only if `have` is empty |
 | (network / non-JSON) | — | gate `NO_NET_GATE`; send `NO_NET_SEND` | not BUSTED |
 
 Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `CODE_SHORT`, `NEED_NAME`, `NEED_CONTENT` (`app.js:29-46`).
@@ -489,7 +502,10 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 | `MAX_MESSAGE_CHARS` | 17 | 4000 (site textarea matches) |
 | `MAX_NAME_CHARS` | 20 | 40 (site name input matches) |
 | `MAX_TAGS` | 21 | 1 id per send |
-| `USE_MAKE_COPY` | 22 | `false`; a valid send has one folder, so this never creates a second copy |
+| `MAX_FILES` | 22 | 6 media parts per batch |
+| `MAX_VIDEOS` | 23 | 2 videos per batch, from stored `k` |
+| `MAX_BATCH_BYTES` | 24 | 48MB sum of stored part sizes |
+| `USE_MAKE_COPY` | 25 | `false`; a valid send has one folder, so this never creates a second copy |
 | `MAX_BODY_CHARS` | 23 | Base64 ceiling + 64KiB |
 | `PENDING_TTL_SEC` | 24 | 1200, refreshed before each Drive write |
 | `SAVED_CACHE_SEC` | 25 | 21600 |
@@ -508,8 +524,8 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 | `action` | Auth | Result |
 |---|---|---|
 | `verify` | open + pass + throttle `verify` 300/60s | `{ok:true,code:'OK'}` or `LOCKED`/`BAD_PASS`/`SLOW_DOWN` |
-| `status` | open + pass + throttle `status` 900/60s and `status_h` 12000/3600s | `{ok:true,code:'SAVED'\|'PENDING'\|'UNKNOWN'}` or errors. Bad UUID → `BAD_REQUEST`. JSON records ignore client note/media flags; SAVED means every folder in the record has every wanted part. |
-| default (no/other action) | none | `{ok:true, service:'VICE CAPSULE 2026-2041', uploadsOpen}` |
+| `status` | open + pass + throttle `status` 900/60s and `status_h` 12000/3600s | `{ok:true,code:'SAVED'\|'PENDING'\|'UNKNOWN', batch:true, maxFiles:6}` plus `have`/`c` on a batch record. Bad UUID → `BAD_REQUEST`. JSON records ignore client note/media flags; SAVED means the note (if wanted) and every `m0..m(c-1)` exist. |
+| default (no/other action) | none | `{ok:true, service:'VICE CAPSULE 2026-2041', uploadsOpen, batch:true, maxFiles:6}` |
 | throw | — | `SERVER` |
 
 ### `doPost` (`Code.gs:77`)
@@ -529,6 +545,7 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 13. After the lock, write each missing note/media into each folder. `hasFile_` skips a name that already exists. Pending is refreshed before each write. `USE_MAKE_COPY` may copy later media files from the first written file.
 14. Success `{ok:true,code:'OK',files:written}`. Catch refunds remaining `r` and returns `SERVER` (or `SLOW_DOWN` if folder lookup could not lock). Finally remove pending key.
 15. Legacy string records (`n` / `nm`) still dup when complete, and an incomplete legacy send finishes on the vault root.
+16. Payloads with `partCount` go to `doPostBatch_` (`Code.gs:710`): creating POST stores `wantNote`; later POSTs must match; SHA-256 `h` of the UTF-8 note; POST OK returns `{ok,code:'OK',have,c}`; complete retry returns `dup:true,have,c`; quota reserves this unwritten part only.
 
 Wrong codes use bucket `bad` 60/60s (`badPass_` `Code.gs:190`) so they cannot starve guests.
 
@@ -538,6 +555,7 @@ Prefix: `yyyy-MM-dd_HH-mm-ss_<id8>_<server member name or cleaned custom name>` 
 
 - Text-only: `<prefix>_note.txt` with date, sender, message.
 - Media: `<prefix>_<cleaned stem>.<ext>` from `MIME_EXT`.
+- Batch media: `<prefix>_p<index>_<cleaned stem>.<ext>`.
 - Photo/video + text: **two files, same prefix**; note written first.
 - Retry after partial write writes only the missing part (`test_code_gs.js:159-168`).
 
@@ -552,6 +570,7 @@ Prefix: `yyyy-MM-dd_HH-mm-ss_<id8>_<server member name or cleaned custom name>` 
 | Message | textarea 4000 | `MAX_MESSAGE_CHARS` 4000 |
 | Name | input 40 | `MAX_NAME_CHARS` 40; empty custom → `'Anonymous'` |
 | People per send | `MAX_TAGS` 1 | `MAX_TAGS` 1 |
+| Files / videos / batch | 6 / 2 / 48MB | `MAX_FILES` 6 / `MAX_VIDEOS` 2 / `MAX_BATCH_BYTES` 48MB |
 | Pass length gate UI | client rejects `< 3` chars | `isOpen_` needs `>= 6` |
 
 Daily counter key: `bytes_yyyyMMdd` in Script Properties. Upload record: `u_<id8>` JSON `{f,p,t,L,s,r,d}` (legacy sends may still be the string `n` / `nm`). Folder ids: `fold_<key>`. Cache: `saved_<id8>`, `pending_<id8>`, `rl_<bucket>_<window>`.
@@ -659,8 +678,9 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | Single-select / chip tap advances | §10; `pickMember`; `renderNav`; `CAPSULE_CONFIG.MAX_TAGS` 1; server `MAX_TAGS` | `pickMember`, `keepOneRoster`, who-step Continue visibility | custom name still needs Continue/Enter; boot restore does not auto-advance; payload `memberIds` 0 or 1 | Reintroduce multi-select; 350ms timer; send 2+ ids |
 | Add/rename platoon member | `PLATOON_ROSTER` `roster.js:55`; `renderChips` `app.js:1567` | `roster.js` member object | aliases, `photo`, `avatar`, `findMember`, bump `?v=` | Invent photo URLs |
 | Add member photos or backgrounds | §7 photo rule; §15; `README-ASSETS.md` | put files under `assets/`; set `photo` / `avatar` or `BG_*` | stage preload skips `''`; bump `?v=` | Fallback URLs; stage members without files |
-| Upload fails / retry / duplicate files | §12; `submitUpload` / `resumeSend` / `postUpload` / `pollStatus`; server record + `dup` | retry keeps `uploadId` and stored people; server `hasFile_` | Refresh mid-send resumes; Mission Failed and Still Saving both call `resumeSend`; fail back → review | New UUID on retry; New deployment |
-| Video too big | `handleFile` `app.js:1940`; `MAX_VIDEO_MB`; server `MAX_FILE_BYTES` | copy in handleFile; knobs in roster/Code.gs | 22 vs 23MB; 4K ~10s guidance in README | Raise site cap above server without Base64 room |
+| Upload fails / retry / duplicate files | §12; `submitUpload` / `resumeSend` / `sendBatch` / `postUpload` / `pollStatus`; server record + `have` | retry keeps `uploadId`; resume `n` then lowest missing `m`; server `hasFile_` | Refresh mid-send resumes; Mission Failed and Still Saving both call `resumeSend`; fail back → review | New UUID on retry; New deployment |
+| Camera / multi-file / draft restore | §11; `openCamera`; `handleFile`; `Draft` v2; `probeBatch` | tiles, strip, camera overlay | `batch:true` before multi-select; inflight flag; HEIC JPEG | Ship multi-select against a server without `batch:true` |
+| Video too big | `handleFile` `app.js:2218`; `MAX_VIDEO_MB`; server `MAX_FILE_BYTES` | copy in handleFile; knobs in roster/Code.gs | 22 vs 23MB; 4K ~10s guidance in README | Raise site cap above server without Base64 room |
 | iPhone HEIC | `toJpeg` `app.js:1751`; `detectType`; `preparing` | conversion path | Drive must receive `.jpg`; cannot leave media while preparing | Skip convert for heic/heif |
 | Mute / sound | `Sound` `app.js:157`; `renderMute` `app.js:333`; `STORE_KEYS.MUTED` | mute handler; SFX names | first-touch unlock; iOS silent switch expected | HTML `<audio>` files (none) |
 | Hebrew copy change | `MSG` `app.js:29`; HTML labels; `MESSAGE_PROMPTS` / `LOADING_PHRASES` | the string site; keep keys | `index.html` static copy; bump `?v=` | Rename MSG keys without updating handlers |
@@ -687,7 +707,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | Line | Node | Purpose |
 |---|---|---|
 | 5 | CSP meta | connect-src Apps Script |
-| 27 | `style.css?v=17` | CSS load |
+| 27 | `style.css?v=18` | CSS load |
 | 29 | `body.screen-gate` | Initial screen class |
 | 32-44 | SVG symbols | Icon sprite |
 | 48-63 | `.scene` | Backdrop, one-lane stage, `#gateArt` box (54-57), scrim, flash |
@@ -700,7 +720,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | 233-252 | `#passedScreen` | Success overlay, sender hero |
 | 255-265 | `#outcomeScreen` | Fail / still saving |
 | 268-271 | `#rotateLayer` | Rotate phone |
-| 277-278 | `roster.js` then `app.js` `?v=17` | Script load order |
+| 293-294 | `roster.js` then `app.js` `?v=18` | Script load order |
 
 ### `app.js` — every function / major const
 
@@ -803,7 +823,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | 1802 | `buildMediaNode` | Preview img/video element |
 | 1824 | `syncMediaChrome` | `.tiles.is-compact` and photo label |
 | 1845 | `renderPreview` | Show preview block |
-| 1878 | `setMedia` | Accept media, new object URL |
+| 2130 | `appendMedia` | Accept media, new object URL |
 | 1889 | `finalizeUndo` | Drop undo stash |
 | 1899 | `removeMedia` | Soft remove + 4s undo |
 | 1915 | `undoRemove` | Restore media |

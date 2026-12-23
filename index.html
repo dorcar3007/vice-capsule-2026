@@ -24,7 +24,7 @@
   <link rel="preload" href="assets/fonts/secular-one-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/heebo-hebrew-500-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/heebo-hebrew-800-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body class="screen-gate">
   <!-- ======= אייקונים (stroke SVG) ======= -->
@@ -130,48 +130,40 @@
 
           <section id="objMedia" class="step" data-step="media" hidden inert>
             <h2 class="step-title" tabindex="-1">תמונה או סרטון</h2>
-            <p class="step-sub">סלפי או מצלמה אחורית, או בחרו מהגלריה</p>
+            <p class="step-sub">צלמו, סלפי, סרטון, או בחרו מהגלריה</p>
             <div id="preview" class="preview" hidden>
-              <div class="attach-card">
-                <div class="attach-thumb">
-                  <div id="previewMedia" class="preview-media"></div>
-                  <button type="button" id="previewPlay" class="preview-play" hidden aria-label="נגן">
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>
-                  </button>
-                  <span id="previewDur" class="preview-dur" dir="ltr" hidden></span>
-                </div>
-                <div class="attach-copy">
-                  <p id="previewKind" class="attach-title">תמונה מצורפת</p>
-                  <p id="previewText" class="preview-text"></p>
-                </div>
-                <button type="button" id="removeMediaBtn" class="attach-remove" data-sfx="tap" aria-label="הסר">
-                  <svg class="icon"><use href="#i-x" /></svg>
-                </button>
-              </div>
+              <p id="previewCount" class="preview-count"></p>
+              <div id="mediaStrip" class="media-strip"></div>
             </div>
             <div id="undoBar" class="undo" hidden>
-              <span>המדיה הוסרה</span>
+              <span>הקובץ הוסר</span>
               <button type="button" id="undoBtn" class="btn btn-ghost" data-sfx="select">בטל</button>
               <span class="undo-timer"></span>
             </div>
+            <button type="button" id="discardBatchBtn" class="btn btn-ghost" hidden>בטל שליחה לא גמורה</button>
 
             <div id="mediaTiles" class="tiles">
-              <label class="tile" data-sfx="tap">
-                <input id="photoInput" class="file-input" type="file" accept="image/*" />
+              <button type="button" class="tile" id="shotBtn" data-sfx="tap">
                 <svg class="icon icon-lg"><use href="#i-camera" /></svg>
                 <span class="tile-label">צלם</span>
-              </label>
-              <label class="tile" data-sfx="tap">
-                <input id="videoInput" class="file-input" type="file" accept="video/*" />
+              </button>
+              <button type="button" class="tile" id="selfieBtn" data-sfx="tap">
+                <svg class="icon icon-lg"><use href="#i-camera" /></svg>
+                <span class="tile-label">סלפי</span>
+              </button>
+              <button type="button" class="tile" id="videoBtn" data-sfx="tap">
                 <svg class="icon icon-lg"><use href="#i-video" /></svg>
                 <span class="tile-label">סרטון</span>
-              </label>
+              </button>
               <label class="tile" data-sfx="tap">
                 <input id="galleryInput" class="file-input" type="file" accept="image/*,video/*" />
                 <svg class="icon icon-lg"><use href="#i-gallery" /></svg>
                 <span class="tile-label">גלריה</span>
               </label>
             </div>
+            <input id="photoInput" class="file-input file-input-fallback" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" />
+            <input id="selfieInput" class="file-input file-input-fallback" type="file" accept="image/*" capture="user" tabindex="-1" aria-hidden="true" />
+            <input id="videoInput" class="file-input file-input-fallback" type="file" accept="video/*" capture="environment" tabindex="-1" aria-hidden="true" />
           </section>
 
           <section id="objSay" class="step" data-step="say" hidden inert>
@@ -268,13 +260,37 @@
     </div>
   </div>
 
+  <!-- ======= מצלמה באפליקציה ======= -->
+  <div id="cameraLayer" class="overlay camera" role="dialog" aria-modal="true" aria-labelledby="cameraTitle" hidden>
+    <div class="camera-stack">
+      <p id="cameraTitle" class="camera-title">מצלמה</p>
+      <video id="cameraPreview" class="camera-preview" playsinline muted autoplay></video>
+      <p id="cameraTimer" class="camera-timer" dir="ltr" hidden>0:00</p>
+      <p id="cameraMsg" class="msg" hidden></p>
+      <div class="camera-actions">
+        <button type="button" id="cameraFlip" class="btn btn-neutral">החלף מצלמה</button>
+        <button type="button" id="cameraShutter" class="btn btn-primary btn-xl">צלם</button>
+        <button type="button" id="cameraCancel" class="btn btn-ghost">ביטול</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="enlargeLayer" class="overlay enlarge" hidden>
+    <button type="button" id="enlargeClose" class="btn btn-ghost">סגור</button>
+    <div id="enlargeHost" class="enlarge-host"></div>
+  </div>
+
+  <div id="bootCheck" class="overlay boot-check" hidden>
+    <p>בודק את הטיוטה בטלפון...</p>
+  </div>
+
   <!-- ======= סובב את הטלפון ======= -->
   <div id="rotateLayer" class="rotate" hidden>
     <svg class="icon icon-xl"><use href="#i-phone-rotate" /></svg>
     <p>סובב את הטלפון לעמידה</p>
   </div>
 
-  <script src="roster.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="roster.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

@@ -12,7 +12,8 @@
     NAME: 'vice_capsule_name_2026',
     IDS: 'vice_capsule_ids_2026',
     MUTED: 'vice_capsule_muted_2026',
-    COUNT: 'vice_capsule_count_2026'
+    COUNT: 'vice_capsule_count_2026',
+    INFLIGHT: 'vice_capsule_inflight_2026'
   };
 
   // localStorage עלול לזרוק במצב גלישה פרטית
@@ -47,7 +48,19 @@
     NEED_PREPARING: 'רגע, מכין את התמונה.',
     DRAFT_FAIL: 'הקובץ לא נשמר בטלפון. רענון עלול לאבד אותו. לחצו שוב כדי לשלוח מהזיכרון.',
     DRAFT_WARN: 'במצב הזה רענון עלול לאבד את הקובץ.',
-    REATTACH: 'הקובץ לא נשמר. צרפו אותו שוב, האנשים והמסר נשארו.'
+    REATTACH: 'הקובץ לא נשמר. צרפו אותו שוב, האנשים והמסר נשארו.',
+    TOO_MANY: 'אפשר לצרף עד 6 קבצים.',
+    TOO_MANY_VIDEOS: 'אפשר לצרף עד 2 סרטונים.',
+    BATCH_BIG: 'הקבצים יחד גדולים מדי. הסירו סרטון או כמה תמונות.',
+    BATCH_WAIT: 'הכספת עוד לא מוכנה לכמה קבצים. השאירו קובץ אחד או נסו שוב בעוד רגע.',
+    SKIPPED: 'חלק מהקבצים לא נוספו.',
+    DUP_FILE: 'הקובץ הזה כבר מצורף.',
+    DISCARD: 'השליחה לא הסתיימה. להתחיל מחדש? קבצים שכבר נשמרו יישארו בכספת.',
+    CAM_DENIED: 'אין גישה למצלמה. אפשר לבחור מהגלריה, או לפתוח ב-Safari או Chrome.',
+    CAM_NONE: 'המצלמה לא זמינה כאן. בחרו מהגלריה, או פתחו ב-Safari או Chrome.',
+    CAM_RECORD: 'ההקלטה נכשלה. נסו שוב או בחרו סרטון מהגלריה.',
+    PARTIAL: 'נשמרו חלק מהקבצים. נסו שוב כדי להשלים.',
+    REPLACE_VIDEO: 'אפשר להחליף את הסרטון השלישי רק בתמונה, או לבטל את השליחה.'
   };
 
   const els = {
@@ -75,17 +88,30 @@
     nameDropdown: $('nameDropdown'),
     mediaTiles: $('mediaTiles'),
     photoInput: $('photoInput'),
+    selfieInput: $('selfieInput'),
     videoInput: $('videoInput'),
     galleryInput: $('galleryInput'),
+    shotBtn: $('shotBtn'),
+    selfieBtn: $('selfieBtn'),
+    videoBtn: $('videoBtn'),
     preview: $('preview'),
-    previewMedia: $('previewMedia'),
-    previewText: $('previewText'),
-    previewKind: $('previewKind'),
-    previewPlay: $('previewPlay'),
-    previewDur: $('previewDur'),
-    removeMediaBtn: $('removeMediaBtn'),
+    previewCount: $('previewCount'),
+    mediaStrip: $('mediaStrip'),
+    discardBatchBtn: $('discardBatchBtn'),
     undoBar: $('undoBar'),
     undoBtn: $('undoBtn'),
+    cameraLayer: $('cameraLayer'),
+    cameraTitle: $('cameraTitle'),
+    cameraPreview: $('cameraPreview'),
+    cameraTimer: $('cameraTimer'),
+    cameraMsg: $('cameraMsg'),
+    cameraFlip: $('cameraFlip'),
+    cameraShutter: $('cameraShutter'),
+    cameraCancel: $('cameraCancel'),
+    enlargeLayer: $('enlargeLayer'),
+    enlargeClose: $('enlargeClose'),
+    enlargeHost: $('enlargeHost'),
+    bootCheck: $('bootCheck'),
     diceBtn: $('diceBtn'),
     messageInput: $('messageInput'),
     formMsg: $('formMsg'),
@@ -1013,8 +1039,15 @@
   /* ================= State ================= */
   let pass = store.get(STORE_KEYS.PASS) || '';
   let selectedMembers = [];
-  let media = null; // { file, kind, type, name, url, origSize }
+  let mediaList = []; // { id, file, kind, type, name, url, origSize, lastModified, status }
   let mediaSeq = 0;
+  let localSeq = 0;
+  let batchReady = false;
+  let batchFrozen = false;
+  let savedParts = [];
+  let partCountSent = 0;
+  let bootHold = true;
+  let replaceIndex = -1;
   let undoStash = null;
   let undoTimer = null;
   let uploadId = null;
@@ -1088,7 +1121,7 @@
       if (this.db) return Promise.resolve(this.db);
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) { reject(new Error('no idb')); return; }
-        const req = indexedDB.open('vice_capsule_draft_2026', 1);
+        const req = indexedDB.open('vice_capsule_draft_2026', 2);
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains('draft')) db.createObjectStore('draft');
@@ -1119,7 +1152,7 @@
     },
     load() {
       if (!this.ok) return Promise.resolve(null);
-      return this.tx('readonly', (s) => s.get('current')).catch(() => null);
+      return this.tx('readonly', (s) => s.get('current')).then((draft) => migrateDraft(draft)).catch(() => null);
     },
     async save(patch) {
       if (!this.ok) throw new Error('idb');
@@ -1134,8 +1167,35 @@
     }
   };
 
+  function migrateDraft(draft) {
+    if (!draft) return draft;
+    if (Array.isArray(draft.items)) return draft;
+    if (draft.blob) {
+      draft.items = [{
+        name: (draft.meta && draft.meta.name) || 'media',
+        type: (draft.meta && draft.meta.type) || draft.blob.type,
+        kind: (draft.meta && draft.meta.kind) || (String(draft.blob.type || '').startsWith('video/') ? 'video' : 'image'),
+        size: (draft.meta && draft.meta.size) || draft.blob.size,
+        blob: draft.blob
+      }];
+    } else {
+      draft.items = [];
+    }
+    return draft;
+  }
+
+  function hasMedia() { return mediaList.length > 0; }
+  function firstMedia() { return mediaList[0] || null; }
+  function videoCount() { return mediaList.filter((m) => m.kind === 'video').length; }
+  function batchBytes() { return mediaList.reduce((n, m) => n + ((m.file && m.file.size) || 0), 0); }
+  function newLocalId() { localSeq += 1; return 'loc' + Date.now() + '-' + localSeq; }
+  function payloadLocked() { return batchFrozen || savedParts.length > 0; }
+  function maxFiles() { return CFG.MAX_FILES || 6; }
+  function maxVideos() { return CFG.MAX_VIDEOS || 2; }
+  function maxBatchBytes() { return CFG.MAX_BATCH_BYTES || (48 * 1024 * 1024); }
+
   function draftParts() {
-    return (messageTextSafe() ? 'n' : '') + (media ? 'm' : '');
+    return (messageTextSafe() ? 'n' : '') + (hasMedia() ? 'm' : '');
   }
   function messageTextSafe() {
     try { return els.messageInput.value.trim(); } catch { return ''; }
@@ -1147,11 +1207,21 @@
       memberIds: ids,
       customName: ids.length ? '' : customName(),
       message: messageTextSafe(),
-      blob: media ? media.file : null,
-      meta: media ? { name: media.name, type: media.type, kind: media.kind, size: media.file.size } : null,
+      items: mediaList.map((m) => ({
+        id: m.id,
+        name: m.name,
+        type: m.type,
+        kind: m.kind,
+        size: m.file ? m.file.size : m.origSize,
+        blob: m.file || null,
+        lastModified: m.lastModified || 0
+      })),
       uploadId: uploadId,
       inFlight: false,
-      parts: draftParts()
+      parts: draftParts(),
+      partIndex: 0,
+      partCount: mediaList.length,
+      savedParts: savedParts.slice()
     }, extra || {});
   }
 
@@ -1176,11 +1246,12 @@
   }
 
   function payloadChanged() {
+    if (payloadLocked()) return;
     if (!sending) {
       uploadId = null;
       sendAnyway = false;
     }
-    flushDraft({ uploadId: null, inFlight: false });
+    flushDraft({ uploadId: null, inFlight: false, savedParts: [] });
   }
 
   /* ================= HUD: wanted stars ================= */
@@ -1774,6 +1845,7 @@
 
   function pickMember(member, withFx) {
     if (sending || !member) return false;
+    if (payloadLocked()) { hint(MSG.DISCARD); return false; }
     const same = Boolean(selectedMembers[0] && selectedMembers[0].id === member.id);
     selectedMembers = [member];
     els.nameInput.value = '';
@@ -1863,9 +1935,29 @@
   ]);
   const TYPE_ALIASES = { 'image/jpg': 'image/jpeg', 'video/x-m4v': 'video/mp4', 'video/3gp': 'video/3gpp' };
 
+  function normalizeType(type) {
+    let t = String(type || '').toLowerCase().trim().split(';')[0].trim();
+    return TYPE_ALIASES[t] || t;
+  }
+
+  function extFor(type, kind) {
+    if (type === 'image/jpeg') return 'jpg';
+    if (type === 'video/mp4') return 'mp4';
+    if (type === 'video/webm') return 'webm';
+    if (type === 'video/quicktime') return 'mov';
+    const hit = Object.keys(EXT_MIME).find((k) => EXT_MIME[k] === type);
+    return hit || (kind === 'video' ? 'mp4' : 'jpg');
+  }
+
+  function withRealName(file, type, kind) {
+    const ext = extFor(type, kind);
+    const stem = String(file.name || (kind === 'video' ? 'video' : 'photo')).replace(/\.[^.]*$/, '') || (kind === 'video' ? 'video' : 'photo');
+    if (file.type === type && String(file.name || '').toLowerCase().endsWith('.' + ext)) return file;
+    return new File([file], stem + '.' + ext, { type: type, lastModified: file.lastModified || Date.now() });
+  }
+
   function detectType(file) {
-    let type = String(file.type || '').toLowerCase();
-    type = TYPE_ALIASES[type] || type;
+    let type = normalizeType(file.type);
     if (!type || type === 'application/octet-stream') {
       const m = String(file.name || '').toLowerCase().match(/\.([a-z0-9]{2,5})$/);
       type = (m && EXT_MIME[m[1]]) || '';
@@ -1967,63 +2059,87 @@
   }
 
   function syncMediaChrome() {
-    els.mediaTiles.classList.toggle('is-compact', Boolean(media));
-  }
-
-  function paintPreviewMeta(duration) {
-    els.previewText.textContent = '';
-    if (!media) return;
-    if (els.previewKind) els.previewKind.textContent = media.kind === 'video' ? 'סרטון מצורף' : 'תמונה מצורפת';
-    els.previewText.appendChild(mediaLabel(media, duration));
-    if (media.kind === 'video' && duration > 20) {
-      els.previewText.appendChild(document.createTextNode(' · ארוך, עדיף 10 שנ׳'));
-    }
-  }
-
-  function setPreviewPlaying(on) {
-    if (!els.previewPlay) return;
-    els.previewPlay.hidden = !media || media.kind !== 'video' ? true : on;
-    els.previewPlay.setAttribute('aria-label', on ? 'השהה' : 'נגן');
-    els.previewPlay.classList.toggle('is-playing', Boolean(on));
+    els.mediaTiles.classList.toggle('is-compact', hasMedia());
+    if (els.discardBatchBtn) els.discardBatchBtn.hidden = !payloadLocked();
+    const freeze = payloadLocked() || sending;
+    [els.shotBtn, els.selfieBtn, els.videoBtn].forEach((btn) => { if (btn) btn.disabled = freeze && replaceIndex < 0; });
+    if (els.galleryInput) els.galleryInput.disabled = freeze && replaceIndex < 0;
+    if (els.messageInput) els.messageInput.readOnly = payloadLocked();
   }
 
   function renderPreview(animate) {
-    els.previewMedia.textContent = '';
-    if (els.previewDur) { els.previewDur.hidden = true; els.previewDur.textContent = ''; }
-    setPreviewPlaying(false);
-    if (!media) { els.preview.hidden = true; syncMediaChrome(); return; }
-    const node = buildMediaNode(media);
-    if (media.kind === 'video') {
-      node.muted = true;
-      node.playsInline = true;
-      node.setAttribute('playsinline', '');
-      node.preload = 'metadata';
-      node.addEventListener('loadedmetadata', () => {
-        if (els.previewDur && Number.isFinite(node.duration)) {
-          els.previewDur.textContent = fmtDur(node.duration);
-          els.previewDur.hidden = false;
-        }
-        paintPreviewMeta(node.duration);
-      }, { once: true });
-      node.addEventListener('ended', () => setPreviewPlaying(false));
-      node.addEventListener('click', () => {
-        if (node.paused) node.play().then(() => setPreviewPlaying(true)).catch(() => {});
-        else { node.pause(); setPreviewPlaying(false); }
-      });
-      setPreviewPlaying(false);
-      if (els.previewPlay) els.previewPlay.hidden = false;
+    if (!els.mediaStrip) return;
+    els.mediaStrip.textContent = '';
+    if (!hasMedia()) {
+      els.preview.hidden = true;
+      if (els.previewCount) els.previewCount.textContent = '';
+      syncMediaChrome();
+      return;
     }
-    els.previewMedia.appendChild(node);
-    paintPreviewMeta(0);
+    if (els.previewCount) {
+      els.previewCount.textContent = mediaList.length === 1
+        ? (mediaList[0].kind === 'video' ? 'סרטון מצורף' : 'תמונה מצורפת')
+        : `${mediaList.length} קבצים מצורפים`;
+    }
+    mediaList.forEach((item, idx) => {
+      const thumb = document.createElement('div');
+      thumb.className = 'media-thumb' + (item.status === 'bad' ? ' is-bad' : '');
+      thumb.appendChild(buildMediaNode(item));
+      thumb.addEventListener('click', (e) => {
+        if (e.target.closest('.attach-remove')) return;
+        openEnlarge(item);
+      });
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'attach-remove';
+      rm.setAttribute('aria-label', 'הסר');
+      rm.appendChild(svgIcon('i-x'));
+      rm.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeMediaAt(idx);
+      });
+      thumb.appendChild(rm);
+      els.mediaStrip.appendChild(thumb);
+    });
     els.preview.hidden = false;
     syncMediaChrome();
     if (animate) restartAnim(els.preview, 'is-dropping');
   }
 
-  function setMedia(m) {
-    if (media && media.url) URL.revokeObjectURL(media.url);
+  async function openEnlarge(item) {
+    if (!els.enlargeLayer || !item) return;
+    els.enlargeHost.textContent = '';
+    const node = buildMediaNode(item);
+    if (item.kind === 'video') {
+      node.controls = true;
+      node.muted = false;
+      node.playsInline = true;
+    }
+    els.enlargeHost.appendChild(node);
+    await Overlay.show(els.enlargeLayer);
+  }
+
+  async function closeEnlarge() {
+    if (!els.enlargeLayer) return;
+    const v = els.enlargeHost && els.enlargeHost.querySelector('video');
+    if (v) try { v.pause(); } catch {}
+    els.enlargeHost.textContent = '';
+    if (!els.enlargeLayer.hidden) await Overlay.hide(els.enlargeLayer);
+  }
+
+  function appendMedia(m) {
+    m.id = m.id || newLocalId();
     m.url = URL.createObjectURL(m.file);
-    media = m;
+    m.status = 'ready';
+    m.lastModified = m.lastModified || (m.file && m.file.lastModified) || 0;
+    if (replaceIndex >= 0 && replaceIndex < mediaList.length) {
+      const prev = mediaList[replaceIndex];
+      if (prev && prev.url) URL.revokeObjectURL(prev.url);
+      mediaList[replaceIndex] = m;
+      replaceIndex = -1;
+    } else {
+      mediaList.push(m);
+    }
     hideMsg(els.formMsg);
     renderPreview(true);
     feedback('shutter');
@@ -2036,27 +2152,29 @@
     clearTimeout(undoTimer);
     undoTimer = null;
     if (undoStash) {
-      if (undoStash.media && undoStash.media.url) URL.revokeObjectURL(undoStash.media.url);
+      if (undoStash.item && undoStash.item.url) URL.revokeObjectURL(undoStash.item.url);
       undoStash = null;
-      flushDraft({ blob: null, meta: null });
+      flushDraft();
     }
     els.undoBar.hidden = true;
   }
 
-  function removeMedia() {
-    if (!media || sending) return;
+  function removeMediaAt(idx) {
+    if (sending) return;
+    if (payloadLocked() && replaceIndex < 0) {
+      hint(MSG.DISCARD);
+      return;
+    }
+    const item = mediaList[idx];
+    if (!item) return;
     finalizeUndo();
-    undoStash = { media, uploadId };
-    media = null;
-    uploadId = null;
-    els.previewMedia.textContent = '';
-    els.preview.hidden = true;
-    if (els.previewPlay) els.previewPlay.hidden = true;
-    if (els.previewDur) els.previewDur.hidden = true;
+    undoStash = { item, idx, uploadId, list: mediaList.slice() };
+    mediaList.splice(idx, 1);
+    if (!payloadLocked()) uploadId = null;
     els.undoBar.hidden = false;
-    syncMediaChrome();
+    renderPreview(false);
     undoTimer = setTimeout(finalizeUndo, 4000);
-    flushDraft({ blob: null, meta: null, uploadId: null, inFlight: false });
+    flushDraft();
     refresh();
   }
 
@@ -2064,7 +2182,7 @@
     if (!undoStash || sending) return;
     clearTimeout(undoTimer);
     undoTimer = null;
-    media = undoStash.media;
+    mediaList.splice(undoStash.idx, 0, undoStash.item);
     uploadId = undoStash.uploadId;
     undoStash = null;
     els.undoBar.hidden = true;
@@ -2075,15 +2193,17 @@
 
   function clearMediaHard() {
     finalizeUndo();
-    if (media && media.url) URL.revokeObjectURL(media.url);
-    media = null;
-    els.previewMedia.textContent = '';
-    els.preview.hidden = true;
-    syncMediaChrome();
+    mediaList.forEach((m) => { if (m.url) URL.revokeObjectURL(m.url); });
+    mediaList = [];
+    savedParts = [];
+    batchFrozen = false;
+    replaceIndex = -1;
+    renderPreview(false);
   }
 
-  els.removeMediaBtn.addEventListener('click', removeMedia);
   els.undoBtn.addEventListener('click', undoRemove);
+  if (els.enlargeClose) els.enlargeClose.addEventListener('click', closeEnlarge);
+  if (els.enlargeLayer) els.enlargeLayer.addEventListener('click', (e) => { if (e.target === els.enlargeLayer) closeEnlarge(); });
 
   function rejectMedia(text) {
     showMsg(els.formMsg, text);
@@ -2091,55 +2211,118 @@
     punch(els.objMedia);
   }
 
-  async function handleFile(file) {
-    if (!file || sending) return;
+  function galleryDup(file) {
+    return mediaList.some((m) => m.name === (file.name || '') && (m.origSize || (m.file && m.file.size)) === file.size && (m.lastModified || 0) === (file.lastModified || 0) && (file.lastModified || 0) !== 0);
+  }
+
+  async function handleFile(file, opts) {
+    if (!file || sending) return false;
+    const fromGallery = Boolean(opts && opts.gallery);
+    if (payloadLocked() && replaceIndex < 0) { hint(MSG.DISCARD); return false; }
+    if (!batchReady && mediaList.length >= 1 && replaceIndex < 0) {
+      rejectMedia(MSG.BATCH_WAIT);
+      return false;
+    }
+    if (replaceIndex < 0 && mediaList.length >= maxFiles()) { rejectMedia(MSG.TOO_MANY); return false; }
+    if (fromGallery && galleryDup(file)) { rejectMedia(MSG.DUP_FILE); return false; }
+
     const seq = ++mediaSeq;
     preparing = true;
     refresh();
     hideMsg(els.formMsg);
     finalizeUndo();
     try {
-      const { type, kind } = detectType(file);
-      if (!kind) { rejectMedia(MSG.BAD_TYPE); return; }
+      const detected = detectType(file);
+      const type = detected.type;
+      const kind = detected.kind;
+      if (!kind) { rejectMedia(MSG.BAD_TYPE); return false; }
 
       if (kind === 'video') {
-        if (!ALLOWED.has(type)) { rejectMedia(MSG.BAD_TYPE); return; }
+        if (replaceIndex >= 0) {
+          const current = mediaList[replaceIndex];
+          if (current && current.kind !== 'video' && videoCount() >= maxVideos()) {
+            rejectMedia(MSG.TOO_MANY_VIDEOS);
+            return false;
+          }
+        } else if (videoCount() >= maxVideos()) {
+          rejectMedia(MSG.TOO_MANY_VIDEOS);
+          return false;
+        }
+        if (!ALLOWED.has(type)) { rejectMedia(MSG.BAD_TYPE); return false; }
         if (file.size > maxBytes()) {
           rejectMedia(`הסרטון ארוך מדי (${fmtMB(file.size)}). צלם בערך 10 שניות ונסה שוב.`);
-          return;
+          return false;
         }
-        setMedia({ file, kind, type, name: file.name || 'video', origSize: file.size });
-        return;
+        const named = withRealName(file, type, kind);
+        const replacingBytes = replaceIndex >= 0 && mediaList[replaceIndex] && mediaList[replaceIndex].file ? mediaList[replaceIndex].file.size : 0;
+        if (batchBytes() - replacingBytes + named.size > maxBatchBytes()) { rejectMedia(MSG.BATCH_BIG); return false; }
+        appendMedia({ file: named, kind, type, name: named.name || 'video', origSize: file.size, lastModified: file.lastModified || 0 });
+        return true;
       }
 
       showMsg(els.formMsg, 'מכין את התמונה...', true);
       let out = null;
       try { out = await toJpeg(file, type); } catch { out = null; }
-      if (seq !== mediaSeq) return;
+      if (seq !== mediaSeq) return false;
       hideMsg(els.formMsg);
 
       let m;
-      if (out) m = { file: out, kind: 'image', type: 'image/jpeg', name: out.name, origSize: file.size };
-      else if (ALLOWED.has(type)) m = { file, kind: 'image', type, name: file.name || 'photo', origSize: file.size };
-      else { rejectMedia(MSG.BAD_TYPE); return; }
+      if (out) m = { file: out, kind: 'image', type: 'image/jpeg', name: out.name, origSize: file.size, lastModified: file.lastModified || 0 };
+      else if (ALLOWED.has(type)) {
+        const named = withRealName(file, type, 'image');
+        m = { file: named, kind: 'image', type, name: named.name || 'photo', origSize: file.size, lastModified: file.lastModified || 0 };
+      } else { rejectMedia(MSG.BAD_TYPE); return false; }
 
-      if (m.file.size > maxBytes()) { rejectMedia(`הקובץ גדול מדי (${fmtMB(m.file.size)}). נסה תמונה אחרת.`); return; }
-      setMedia(m);
+      if (m.file.size > maxBytes()) { rejectMedia(`הקובץ גדול מדי (${fmtMB(m.file.size)}). נסה תמונה אחרת.`); return false; }
+      const replacingBytes = replaceIndex >= 0 && mediaList[replaceIndex] && mediaList[replaceIndex].file ? mediaList[replaceIndex].file.size : 0;
+      if (batchBytes() - replacingBytes + m.file.size > maxBatchBytes()) { rejectMedia(MSG.BATCH_BIG); return false; }
+      appendMedia(m);
+      return true;
     } finally {
       if (seq === mediaSeq) { preparing = false; refresh(); }
     }
   }
 
-  [els.photoInput, els.videoInput, els.galleryInput].forEach((input) => {
+  let ingestChain = Promise.resolve();
+  function enqueueFiles(fileList, gallery) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const room = replaceIndex >= 0 ? 1 : Math.max(0, maxFiles() - mediaList.length);
+    const take = gallery && batchReady ? files.slice(0, room) : files.slice(0, 1);
+    const skipped = files.length - take.length;
+    ingestChain = ingestChain.then(async () => {
+      for (let i = 0; i < take.length; i++) {
+        showMsg(els.formMsg, `מכין ${i + 1} מתוך ${take.length}`, true);
+        await handleFile(take[i], { gallery: gallery });
+      }
+      hideMsg(els.formMsg);
+      if (skipped > 0) rejectMedia(`${MSG.SKIPPED} ${skipped}`);
+    }).catch(() => {});
+  }
+
+  [els.photoInput, els.selfieInput, els.videoInput].forEach((input) => {
+    if (!input) return;
     input.addEventListener('change', () => {
       const f = input.files && input.files[0];
       input.value = '';
-      if (f) handleFile(f);
+      if (f) enqueueFiles([f], false);
     });
   });
+  if (els.galleryInput) {
+    els.galleryInput.addEventListener('change', () => {
+      const list = els.galleryInput.files;
+      const copy = list ? Array.from(list) : [];
+      els.galleryInput.value = '';
+      enqueueFiles(copy, true);
+    });
+  }
 
   /* ================= Message + dice ================= */
   els.messageInput.addEventListener('input', () => {
+    if (payloadLocked()) {
+      flushDraft();
+      return;
+    }
     payloadChanged();
     queueDraft();
     refresh();
@@ -2177,7 +2360,7 @@
   function canLeave(name) {
     if (name === 'who') return Boolean(currentName());
     if (name === 'media') return !preparing;
-    if (name === 'say') return Boolean(media) || Boolean(messageText());
+    if (name === 'say') return hasMedia() || Boolean(messageText());
     return true;
   }
 
@@ -2442,9 +2625,9 @@
     if (step === 'who') return 'המשך';
     if (step === 'media') {
       if (preparing) return 'מכין…';
-      return media ? 'המשך' : 'דלג · רק מסר';
+      return hasMedia() ? 'המשך' : 'דלג · רק מסר';
     }
-    if (step === 'say') return (media && !messageText()) ? 'דלג' : 'המשך לסיכום';
+    if (step === 'say') return (hasMedia() && !messageText()) ? 'דלג' : 'המשך לסיכום';
     return 'המשך';
   }
 
@@ -2456,11 +2639,11 @@
 
   function renderNav(opts) {
     const force = Boolean(opts && opts.force);
-    const hasMedia = Boolean(media);
+    const mediaOn = hasMedia();
     const hasText = Boolean(messageText());
     const state = sending ? 'sending' : 'idle';
     const customGo = whoContinue();
-    const key = `${step}|${state}|${hasMedia}|${hasText}|${returnTo}|${preparing}|${customGo}|${currentName()}`;
+    const key = `${step}|${state}|${mediaOn}|${hasText}|${returnTo}|${preparing}|${customGo}|${currentName()}|${mediaList.length}`;
     if (!force && key === navKey) return;
     navKey = key;
 
@@ -2527,7 +2710,8 @@
   }
 
   function onNext() {
-    if (sending || navLock) return;
+    if (sending || navLock || bootHold) return;
+    persistPeople();
     if (!canLeave(step)) { hint(hintFor(step)); return; }
     if (returnTo) {
       if (canReach('review')) { goStep('review', { user: true }); return; }
@@ -2580,19 +2764,22 @@
 
     let thumb = null;
     let mediaVal = 'אין מדיה · הוסף';
-    if (media) {
+    if (hasMedia()) {
       thumb = document.createElement('div');
-      thumb.className = 'review-thumb';
-      const node = buildMediaNode(media);
-      if (media.kind === 'video') {
-        node.muted = true;
-        node.playsInline = true;
-        node.setAttribute('playsinline', '');
-        node.preload = 'metadata';
-        node.removeAttribute('autoplay');
-      }
-      thumb.appendChild(node);
-      mediaVal = media.kind === 'video' ? 'סרטון מצורף' : 'תמונה מצורפת';
+      thumb.className = 'review-thumb media-strip';
+      mediaList.forEach((item) => {
+        const node = buildMediaNode(item);
+        if (item.kind === 'video') {
+          node.muted = true;
+          node.playsInline = true;
+          node.setAttribute('playsinline', '');
+          node.preload = 'metadata';
+        }
+        thumb.appendChild(node);
+      });
+      mediaVal = mediaList.length === 1
+        ? (mediaList[0].kind === 'video' ? 'סרטון מצורף' : 'תמונה מצורפת')
+        : `${mediaList.length} קבצים מצורפים`;
     }
     addRow('מדיה', mediaVal, 'media', thumb);
 
@@ -2644,7 +2831,7 @@
   function refresh() {
     const done = {
       who: Boolean(currentName()),
-      media: Boolean(media),
+      media: hasMedia(),
       say: Boolean(els.messageInput.value.trim())
     };
     const map = { who: els.objWho, media: els.objMedia, say: els.objSay };
@@ -2710,8 +2897,9 @@
   /* ================= Form lock + wake lock + unload guard ================= */
   function lockForm(on) {
     els.capsuleForm.setAttribute('aria-busy', on ? 'true' : 'false');
-    [els.nameInput, els.messageInput, els.photoInput, els.videoInput, els.galleryInput,
-      els.diceBtn, els.removeMediaBtn, els.undoBtn, els.stepBack, els.stepNext].forEach((el) => {
+    [els.nameInput, els.messageInput, els.photoInput, els.selfieInput, els.videoInput, els.galleryInput,
+      els.shotBtn, els.selfieBtn, els.videoBtn, els.discardBatchBtn,
+      els.diceBtn, els.undoBtn, els.stepBack, els.stepNext].forEach((el) => {
       if (el) el.disabled = on;
     });
     els.inlineNext.forEach((btn) => { btn.disabled = on; });
@@ -2750,14 +2938,15 @@
   });
 
   window.addEventListener('beforeunload', (e) => {
-    if (sending) {
+    if (sending || preparing) {
       e.preventDefault();
       e.returnValue = '';
     }
   });
-  window.addEventListener('pagehide', () => { flushDraft(); });
+  window.addEventListener('pagehide', () => { persistPeople(); flushDraft(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) flushDraft();
+    if (document.hidden) { persistPeople(); flushDraft(); }
+    if (document.hidden) stopCamTracks();
   });
 
   let phraseTimer = null;
@@ -2818,7 +3007,7 @@
     return order;
   }
 
-  const OVERLAYS = () => [els.loadingScreen, els.passedScreen, els.outcomeScreen];
+  const OVERLAYS = () => [els.loadingScreen, els.passedScreen, els.outcomeScreen, els.cameraLayer, els.enlargeLayer, els.bootCheck];
   function openOverlay() {
     return OVERLAYS().find((el) => el && !el.hidden) || null;
   }
@@ -3001,20 +3190,66 @@
     }
   }
 
+  function haveTokens(have) {
+    return String(have || '').split(',').map((s) => s.trim()).filter(Boolean);
+  }
+
+  async function waitSaved(a, dup) {
+    const st = await readStatus(a);
+    if (st && st.ok === true && st.code === 'SAVED') return { type: 'passed', dup: Boolean(dup) };
+    if (st && (st.code === 'BAD_PASS' || st.code === 'LOCKED')) return { type: 'code', code: st.code };
+    if (st && st.have) applyHave(st.have);
+    Progress.verifying();
+    return pollStatus(a);
+  }
+
+  function missingResumeIndex(have, wantNote, count) {
+    const tokens = haveTokens(have);
+    if (wantNote && tokens.indexOf('n') < 0) return 0;
+    for (let i = 0; i < count; i++) {
+      if (tokens.indexOf('m' + i) < 0) return i;
+    }
+    return -1;
+  }
+
+  function haveComplete(have, wantNote, count) {
+    return missingResumeIndex(have, wantNote, count) < 0 && (count > 0 || wantNote);
+  }
+
+  async function probeBatch() {
+    try {
+      const res = await fetchJson(apiUrl({}), GET_OPTS, CFG.STATUS_TIMEOUT_MS || 10000);
+      batchReady = Boolean(res && res.batch);
+      if (els.galleryInput) {
+        if (batchReady) els.galleryInput.setAttribute('multiple', '');
+        else els.galleryInput.removeAttribute('multiple');
+      }
+    } catch {
+      batchReady = false;
+    }
+    return batchReady;
+  }
+
   async function encodeBody(a) {
     if (encodedBody) return encodedBody;
+    const part = a.part || a.media || null;
     const small = {
       passcode: pass,
       uploadId: a.id,
       senderName: a.name,
-      message: a.message,
+      message: a.partIndex > 0 ? '' : a.message,
       memberIds: Array.isArray(a.memberIds) ? a.memberIds.slice(0, 1) : [],
       customName: a.customName || ''
     };
-    if (a.media) {
-      small.fileName = a.media.name;
-      small.mimeType = a.media.type;
-      let b64 = await readBase64(a.media.file, (r) => Progress.encoding(r));
+    if (a.useBatch) {
+      small.wantNote = a.hasNote ? 1 : 0;
+      small.partCount = a.mediaList ? a.mediaList.length : 0;
+      if (small.partCount > 0) small.partIndex = a.partIndex || 0;
+    }
+    if (part && part.file) {
+      small.fileName = part.name;
+      small.mimeType = part.type;
+      let b64 = await readBase64(part.file, (r) => Progress.encoding(r));
       encodedBody = JSON.stringify(small).slice(0, -1) + ',"fileData":"' + b64 + '"}';
       b64 = null;
     } else {
@@ -3025,10 +3260,11 @@
 
   async function postOnce(a) {
     const body = await encodeBody(a);
-    const timeout = a.media && a.media.kind === 'video'
+    const part = a.part || a.media;
+    const timeout = part && part.kind === 'video'
       ? (CFG.UPLOAD_TIMEOUT_VIDEO_MS || 150000)
       : (CFG.UPLOAD_TIMEOUT_IMAGE_MS || 45000);
-    Progress.startUpload(a.media ? a.media.file.size : 0);
+    Progress.startUpload(part && part.file ? part.file.size : 0);
     try {
       return await fetchJson(apiUrl({ code: pass }), {
         method: 'POST',
@@ -3047,7 +3283,16 @@
     let timedOut = false;
     for (let i = 0; i <= waits.length; i++) {
       const res = await postOnce(a);
-      if (res && res.ok === true) return { type: 'passed', dup: Boolean(res.dup) };
+      if (res && res.ok === true) {
+        if (res.have) applyHave(res.have);
+        if (a.useBatch) {
+          if (haveComplete(res.have, a.hasNote, (a.mediaList || []).length)) {
+            return waitSaved(a, Boolean(res.dup));
+          }
+          return { type: 'part', have: res.have };
+        }
+        return waitSaved(a, Boolean(res.dup));
+      }
       if (res && res.code && res.code !== 'PENDING' && res.code !== 'SLOW_DOWN') {
         return { type: 'code', code: res.code };
       }
@@ -3080,7 +3325,8 @@
     if (st && (st.code === 'BAD_PASS' || st.code === 'LOCKED')) return { type: 'code', code: st.code };
     if (st && st.ok === true && st.code === 'SAVED') return { type: 'passed' };
     if (st && st.code === 'PENDING') return pollStatus(a);
-    if (a.hasMedia && !(a.media && a.media.file)) return { type: 'reattach' };
+    if (a.hasMedia && missingLocalFile(a)) return { type: 'reattach' };
+    if (a.useBatch) return sendBatch(a, st);
     return postUpload(a);
   }
 
@@ -3114,6 +3360,11 @@
       }
       if (res.code === 'SAVED') return { type: 'passed' };
       if (res.code === 'PENDING') { sawPending = true; unknown = 0; continue; }
+      if (res.have) {
+        applyHave(res.have);
+        if (a.useBatch && haveComplete(res.have, a.hasNote, (a.mediaList || []).length)) continue;
+        return { type: 'resume', have: res.have };
+      }
       unknown++;
       if (unknown >= 2 && !sawPending) return { type: 'failed', reason: 'UNKNOWN' };
     }
@@ -3183,13 +3434,61 @@
       id: uploadId,
       name,
       message,
-      media,
+      media: firstMedia(),
+      mediaList: mediaList.slice(),
       memberIds: sortedIds(),
       customName: customName(),
       hasNote: Boolean(message),
-      hasMedia: Boolean(media),
+      hasMedia: hasMedia(),
+      useBatch: batchReady,
       members: selectedMembers.slice()
     };
+  }
+
+  function missingLocalFile(a) {
+    const list = (a && a.mediaList) || mediaList;
+    if (!list.length) return Boolean(a && a.hasMedia);
+    return list.some((m) => !(m && m.file));
+  }
+
+  function applyHave(have) {
+    savedParts = haveTokens(have);
+    if (savedParts.length) batchFrozen = true;
+    flushDraft({ savedParts: savedParts.slice(), inFlight: true, uploadId: uploadId });
+    syncMediaChrome();
+  }
+
+  async function sendBatch(a, knownStatus) {
+    const count = (a.mediaList || []).length;
+    let have = (knownStatus && knownStatus.have) || savedParts.join(',');
+    if (knownStatus && knownStatus.code === 'SAVED') return { type: 'passed' };
+    for (;;) {
+      const next = count === 0 ? (haveTokens(have).indexOf('n') < 0 ? 0 : -1) : missingResumeIndex(have, a.hasNote, count);
+      if (next < 0) {
+        const done = await waitSaved(a);
+        if (done.type === 'resume') {
+          have = done.have || savedParts.join(',');
+          continue;
+        }
+        return done;
+      }
+      a.partIndex = count === 0 ? 0 : next;
+      a.part = count === 0 ? null : a.mediaList[next];
+      if (count > 0 && !(a.part && a.part.file)) return { type: 'reattach', missing: next };
+      encodedBody = null;
+      showMsg(els.formMsg, count ? `נועל קובץ ${next + 1} מתוך ${count}` : 'נועל את המסר', true);
+      flushDraft({ inFlight: true, uploadId: a.id, partIndex: a.partIndex, partCount: count });
+      const result = await postUpload(a);
+      if (result.type === 'passed') return result;
+      if (result.type === 'part' || result.type === 'resume') {
+        have = result.have || savedParts.join(',');
+        continue;
+      }
+      if (result.type === 'code' && (result.code === 'TOO_BIG' || result.code === 'BAD_TYPE' || result.code === 'BAD_REQUEST')) {
+        result.partIndex = next;
+      }
+      return result;
+    }
   }
 
   async function submitUpload() {
@@ -3197,14 +3496,22 @@
     const name = currentName();
     const message = els.messageInput.value.trim();
     if (!name) { blocked('name'); return; }
-    if (!media && !message) { blocked('content'); return; }
+    if (!hasMedia() && !message) { blocked('content'); return; }
     if (!pass) { setScreen('gate'); return; }
+    await probeBatch();
+    if (mediaList.length > 1 && !batchReady) {
+      hint(MSG.BATCH_WAIT);
+      return;
+    }
+    if (batchBytes() > maxBatchBytes()) { hint(MSG.BATCH_BIG); return; }
+    if (videoCount() > maxVideos()) { hint(MSG.TOO_MANY_VIDEOS); return; }
 
     sending = true;
     renderSubmit();
     finalizeUndo();
     try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch {}
     if (!uploadId) uploadId = newUploadId();
+    store.set(STORE_KEYS.INFLIGHT, uploadId);
     persistPeople();
 
     const attempt = buildAttempt();
@@ -3217,6 +3524,7 @@
       } catch {
         sending = false;
         sendAnyway = true;
+        store.del(STORE_KEYS.INFLIGHT);
         renderSubmit();
         hint(MSG.DRAFT_FAIL);
         return;
@@ -3225,7 +3533,7 @@
       flushDraft({ inFlight: true, uploadId: uploadId });
     }
 
-    runSend(() => postUpload(attempt), attempt, { owned: true });
+    runSend(() => (attempt.useBatch ? sendBatch(attempt) : postUpload(attempt)), attempt, { owned: true });
   }
 
   function checkAgain() {
@@ -3266,10 +3574,10 @@
     if (o.type === 'passed') { await onPassed(a); return; }
     if (o.type === 'saving') { await showOutcome('saving', MSG.SAVING, a); return; }
     if (o.type === 'reattach') {
-      uploadId = null;
-      flushDraft({ inFlight: false, uploadId: null, blob: null });
+      const idx = typeof o.missing === 'number' ? o.missing : mediaList.findIndex((m) => !(m && m.file));
+      const name = idx >= 0 && mediaList[idx] ? mediaList[idx].name : 'הקובץ';
       await closeOverlays(() => goStep('media', { instant: true }));
-      hint(MSG.REATTACH);
+      hint(`הקובץ ${name} לא נשמר בטלפון. צרפו אותו שוב. שאר הקבצים והמסר נשארו.`);
       return;
     }
     if (o.type === 'code') {
@@ -3289,9 +3597,20 @@
           return;
         case 'TOO_BIG':
         case 'BAD_TYPE':
-        case 'FULL':
+        case 'BAD_REQUEST':
           await closeOverlays(() => goStep('media', { instant: true }));
-          rejectMedia(MSG[o.code]);
+          if (typeof o.partIndex === 'number' && mediaList[o.partIndex]) {
+            mediaList[o.partIndex].status = 'bad';
+            replaceIndex = o.partIndex;
+            renderPreview(false);
+          }
+          rejectMedia(MSG[o.code] || MSG.BAD_REQUEST);
+          return;
+        case 'FULL':
+          await closeOverlays(() => goStep(savedParts.length ? 'review' : 'media', { instant: true }));
+          rejectMedia(savedParts.length
+            ? `הכספת התמלאה אחרי ${savedParts.filter((t) => t.charAt(0) === 'm').length} קבצים. נסו שוב מאוחר יותר.`
+            : MSG.FULL);
           return;
         case 'EMPTY':
           await closeOverlays(() => goStep('say', { instant: true }));
@@ -3306,7 +3625,7 @@
           return;
       }
     }
-    await showOutcome('failed', MSG.NO_NET_SEND, a);
+    await showOutcome('failed', savedParts.length ? `${MSG.PARTIAL} נשמרו ${savedParts.filter((t) => t.charAt(0) === 'm').length} מתוך ${mediaList.length}. נסו שוב כדי להשלים.` : MSG.NO_NET_SEND, a);
   }
 
   async function showOutcome(mode, text, a) {
@@ -3315,7 +3634,7 @@
     els.outcomeText.textContent = text;
     els.outcomeActionLabel.textContent = mode === 'saving' ? 'בדוק שוב' : 'נסה שוב';
     els.outcomeThumb.textContent = '';
-    if (a && a.media && a.media.url && media === a.media) {
+    if (a && a.media && a.media.url) {
       els.outcomeThumb.appendChild(buildMediaNode(a.media));
       els.outcomeThumb.hidden = false;
     } else {
@@ -3333,25 +3652,6 @@
     await closeOverlays(() => goStep('review', { instant: true }));
   }
   els.outcomeBack.addEventListener('click', backToForm);
-  function togglePreviewPlay() {
-    const v = els.previewMedia.querySelector('video');
-    if (!v) return;
-    if (v.paused) v.play().then(() => setPreviewPlaying(true)).catch(() => {});
-    else { v.pause(); setPreviewPlaying(false); }
-  }
-  if (els.previewPlay) {
-    els.previewPlay.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      togglePreviewPlay();
-    });
-  }
-  const attachThumb = document.querySelector('.attach-thumb');
-  if (attachThumb) {
-    attachThumb.addEventListener('click', () => {
-      if (media && media.kind === 'video') togglePreviewPlay();
-    });
-  }
 
   function renderPassedStars() {
     if (!els.passedStars) return;
@@ -3372,12 +3672,22 @@
     uploadId = null;
     sendAnyway = false;
     Draft.clear();
+    store.del(STORE_KEYS.INFLIGHT);
+    savedParts = [];
+    batchFrozen = false;
     refresh();
 
+    const files = (a.mediaList && a.mediaList.length) || (a.hasMedia ? 1 : 0);
     const isVideo = Boolean(a.media && a.media.kind === 'video');
     let what;
     let verb;
-    if (a.hasMedia && a.hasNote) {
+    if (files > 1 && a.hasNote) {
+      what = 'הקבצים וההודעה';
+      verb = 'ננעלו';
+    } else if (files > 1) {
+      what = 'הקבצים';
+      verb = 'ננעלו';
+    } else if (a.hasMedia && a.hasNote) {
       what = `${isVideo ? 'הסרטון' : 'התמונה'} וההודעה`;
       verb = 'ננעלו';
     } else if (a.hasMedia) {
@@ -3428,6 +3738,9 @@
     if (els.passedScreen.hidden) return;
     returnTo = null;
     Draft.clear();
+    store.del(STORE_KEYS.INFLIGHT);
+    savedParts = [];
+    batchFrozen = false;
     await closeOverlays(() => goStep('media', { instant: true }));
   }
 
@@ -3440,7 +3753,11 @@
     syncNameRow();
     store.del(STORE_KEYS.NAME);
     store.del(STORE_KEYS.IDS);
+    store.del(STORE_KEYS.INFLIGHT);
     Draft.clear();
+    clearMediaHard();
+    savedParts = [];
+    batchFrozen = false;
     uploadCount = 0;
     store.set(STORE_KEYS.COUNT, 0);
     renderStars(false);
@@ -3456,6 +3773,16 @@
     clearAutoAdvance();
     if (!els.gateScreen.hidden) return;
     if (sending) { armGuard(); return; }
+    if (els.cameraLayer && !els.cameraLayer.hidden) {
+      closeCamera();
+      armGuard();
+      return;
+    }
+    if (els.enlargeLayer && !els.enlargeLayer.hidden) {
+      closeEnlarge();
+      armGuard();
+      return;
+    }
     if (!els.passedScreen.hidden) {
       goAnother();
       armGuard();
@@ -3530,6 +3857,7 @@
     const type = window.screen.orientation && window.screen.orientation.type;
     const landscape = type ? type.startsWith('landscape') : window.innerWidth > window.innerHeight;
     els.rotateLayer.hidden = !landscape;
+    if (!els.rotateLayer.hidden) closeCamera();
   }
   if (window.screen.orientation && window.screen.orientation.addEventListener) {
     window.screen.orientation.addEventListener('change', checkOrientation);
@@ -3562,22 +3890,50 @@
     return Boolean(currentName());
   }
 
+  function blobToFile(blob, meta) {
+    if (!(blob instanceof Blob)) return null;
+    if (blob instanceof File) return blob;
+    return new File([blob], (meta && meta.name) || 'media', { type: (meta && meta.type) || blob.type });
+  }
+
   function restoreMedia(draft) {
-    if (!draft || !draft.blob || !draft.meta) return;
-    const file = draft.blob instanceof Blob
-      ? (draft.blob instanceof File ? draft.blob : new File([draft.blob], draft.meta.name || 'media', { type: draft.meta.type || draft.blob.type }))
-      : null;
-    if (!file) return;
-    if (media && media.url) URL.revokeObjectURL(media.url);
-    media = {
-      file,
-      kind: draft.meta.kind || (String(file.type).startsWith('video/') ? 'video' : 'image'),
-      type: draft.meta.type || file.type,
-      name: draft.meta.name || file.name,
-      origSize: draft.meta.size || file.size,
-      url: URL.createObjectURL(file)
-    };
+    clearMediaHard();
+    const items = (draft && Array.isArray(draft.items) && draft.items.length)
+      ? draft.items
+      : (draft && draft.blob ? [{ blob: draft.blob, name: draft.meta && draft.meta.name, type: draft.meta && draft.meta.type, kind: draft.meta && draft.meta.kind, size: draft.meta && draft.meta.size }] : []);
+    const missing = [];
+    items.forEach((item, idx) => {
+      const file = blobToFile(item.blob, item);
+      if (!file) {
+        missing.push(item.name || `קובץ ${idx + 1}`);
+        mediaList.push({
+          id: item.id || newLocalId(),
+          file: null,
+          kind: item.kind || 'image',
+          type: item.type || '',
+          name: item.name || 'media',
+          url: '',
+          origSize: item.size || 0,
+          status: 'missing'
+        });
+        return;
+      }
+      mediaList.push({
+        id: item.id || newLocalId(),
+        file,
+        kind: item.kind || (String(file.type).startsWith('video/') ? 'video' : 'image'),
+        type: item.type || file.type,
+        name: item.name || file.name,
+        origSize: item.size || file.size,
+        lastModified: item.lastModified || file.lastModified || 0,
+        url: URL.createObjectURL(file),
+        status: 'ready'
+      });
+    });
+    if (draft && Array.isArray(draft.savedParts)) savedParts = draft.savedParts.slice();
+    if (savedParts.length) batchFrozen = true;
     renderPreview(false);
+    if (missing.length) hint(`חסר ${missing.join(', ')}. שאר הקבצים נשארו.`);
   }
 
   function applyDraftPeople(draft) {
@@ -3597,14 +3953,199 @@
       id: draft.uploadId,
       name: currentName(),
       message: draft.message || '',
-      media,
+      media: firstMedia(),
+      mediaList: mediaList.slice(),
       memberIds: sortedIds(),
       customName: customName() || draft.customName || '',
-      hasNote: String(draft.parts || '').indexOf('n') >= 0,
-      hasMedia: String(draft.parts || '').indexOf('m') >= 0,
+      hasNote: String(draft.parts || '').indexOf('n') >= 0 || Boolean(draft.message),
+      hasMedia: String(draft.parts || '').indexOf('m') >= 0 || mediaList.length > 0,
+      useBatch: batchReady,
       members: selectedMembers.slice()
     };
   }
+
+  function clearInflight() {
+    store.del(STORE_KEYS.INFLIGHT);
+  }
+
+  function discardBatch() {
+    if (!payloadLocked()) return;
+    if (!window.confirm(MSG.DISCARD)) return;
+    uploadId = null;
+    savedParts = [];
+    batchFrozen = false;
+    replaceIndex = -1;
+    clearInflight();
+    flushDraft({ uploadId: null, inFlight: false, savedParts: [] });
+    syncMediaChrome();
+    refresh();
+  }
+
+  if (els.discardBatchBtn) els.discardBatchBtn.addEventListener('click', discardBatch);
+
+  /* ================= In-app camera ================= */
+  const Cam = {
+    stream: null,
+    recorder: null,
+    chunks: [],
+    facing: 'environment',
+    mode: 'photo',
+    timer: 0,
+    started: 0,
+    flipNeedsTap: false
+  };
+
+  function stopCamTracks() {
+    if (Cam.recorder && Cam.recorder.state !== 'inactive') {
+      try { Cam.recorder.stop(); } catch {}
+    }
+    Cam.recorder = null;
+    if (Cam.stream) {
+      Cam.stream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+      Cam.stream = null;
+    }
+    if (els.cameraPreview) els.cameraPreview.srcObject = null;
+    clearInterval(Cam.timer);
+    Cam.timer = 0;
+  }
+
+  async function closeCamera() {
+    stopCamTracks();
+    if (els.cameraLayer && !els.cameraLayer.hidden) {
+      await Overlay.hide(els.cameraLayer);
+    }
+    Stage.pause(false);
+  }
+
+  function fallbackPicker(mode, facing) {
+    const input = mode === 'video' ? els.videoInput : (facing === 'user' ? els.selfieInput : els.photoInput);
+    if (input) input.click();
+    else rejectMedia(MSG.CAM_NONE);
+  }
+
+  async function openCamera(mode, facing) {
+    if (sending || preparing || bootHold) return;
+    if (payloadLocked() && replaceIndex < 0) { hint(MSG.DISCARD); return; }
+    Cam.mode = mode;
+    Cam.facing = facing || 'environment';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      fallbackPicker(mode, Cam.facing);
+      return;
+    }
+    Stage.pause(true);
+    const previewVideo = els.mediaStrip && els.mediaStrip.querySelector('video');
+    if (previewVideo) try { previewVideo.pause(); } catch {}
+    try {
+      await startCamStream(mode === 'video');
+    } catch (err) {
+      stopCamTracks();
+      Stage.pause(false);
+      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) rejectMedia(MSG.CAM_DENIED);
+      else fallbackPicker(mode, Cam.facing);
+      return;
+    }
+    if (els.cameraTitle) els.cameraTitle.textContent = mode === 'video' ? 'סרטון' : (Cam.facing === 'user' ? 'סלפי' : 'צלם');
+    if (els.cameraShutter) els.cameraShutter.textContent = mode === 'video' ? 'הקלט' : 'צלם';
+    if (els.cameraTimer) els.cameraTimer.hidden = mode !== 'video';
+    if (els.cameraPreview) els.cameraPreview.classList.toggle('is-selfie', Cam.facing === 'user');
+    await Overlay.show(els.cameraLayer);
+  }
+
+  async function startCamStream(withAudio) {
+    stopCamTracks();
+    const tryAudio = Boolean(withAudio);
+    const constraints = { video: { facingMode: { ideal: Cam.facing } }, audio: tryAudio };
+    try {
+      Cam.stream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (err) {
+      if (tryAudio) Cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: Cam.facing } }, audio: false });
+      else throw err;
+    }
+    els.cameraPreview.srcObject = Cam.stream;
+    els.cameraPreview.muted = true;
+    els.cameraPreview.playsInline = true;
+    els.cameraPreview.setAttribute('playsinline', '');
+    await els.cameraPreview.play().catch(() => {});
+  }
+
+  function pickRecorderMime() {
+    const types = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    if (!window.MediaRecorder) return '';
+    return types.find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  }
+
+  async function camShutter() {
+    if (Cam.mode === 'photo') {
+      const v = els.cameraPreview;
+      const canvas = document.createElement('canvas');
+      canvas.width = v.videoWidth || 1280;
+      canvas.height = v.videoHeight || 720;
+      canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', CFG.IMAGE_QUALITY || 0.82));
+      await closeCamera();
+      if (blob) await handleFile(new File([blob], 'camera.jpg', { type: 'image/jpeg' }));
+      return;
+    }
+    if (Cam.recorder && Cam.recorder.state === 'recording') {
+      Cam.recorder.stop();
+      return;
+    }
+    if (!window.MediaRecorder) {
+      await closeCamera();
+      fallbackPicker('video', Cam.facing);
+      return;
+    }
+    Cam.chunks = [];
+    const mime = pickRecorderMime();
+    try {
+      Cam.recorder = mime ? new MediaRecorder(Cam.stream, { mimeType: mime }) : new MediaRecorder(Cam.stream);
+    } catch {
+      await closeCamera();
+      rejectMedia(MSG.CAM_RECORD);
+      fallbackPicker('video', Cam.facing);
+      return;
+    }
+    Cam.recorder.ondataavailable = (e) => { if (e.data && e.data.size) Cam.chunks.push(e.data); };
+    Cam.recorder.onstop = async () => {
+      const type = normalizeType(Cam.recorder && Cam.recorder.mimeType) || 'video/webm';
+      const blob = new Blob(Cam.chunks, { type });
+      const file = withRealName(new File([blob], 'clip', { type }), type.startsWith('video/') ? type : 'video/webm', 'video');
+      await closeCamera();
+      await handleFile(file);
+    };
+    Cam.started = Date.now();
+    Cam.recorder.start(250);
+    if (els.cameraShutter) els.cameraShutter.textContent = 'עצור';
+    Cam.timer = setInterval(() => {
+      const sec = Math.floor((Date.now() - Cam.started) / 1000);
+      if (els.cameraTimer) els.cameraTimer.textContent = fmtDur(sec);
+      const overTime = (Date.now() - Cam.started) >= (CFG.MAX_RECORD_MS || 12000);
+      const bytes = Cam.chunks.reduce((n, c) => n + c.size, 0);
+      if (overTime || bytes > maxBytes() * 0.9) {
+        try { Cam.recorder.stop(); } catch {}
+      }
+    }, 250);
+  }
+
+  if (els.shotBtn) els.shotBtn.addEventListener('click', () => openCamera('photo', 'environment'));
+  if (els.selfieBtn) els.selfieBtn.addEventListener('click', () => openCamera('photo', 'user'));
+  if (els.videoBtn) els.videoBtn.addEventListener('click', () => openCamera('video', 'environment'));
+  if (els.cameraCancel) els.cameraCancel.addEventListener('click', () => { closeCamera(); });
+  if (els.cameraShutter) els.cameraShutter.addEventListener('click', () => { camShutter(); });
+  if (els.cameraFlip) els.cameraFlip.addEventListener('click', async () => {
+    Cam.facing = Cam.facing === 'user' ? 'environment' : 'user';
+    try {
+      await startCamStream(Cam.mode === 'video');
+      els.cameraPreview.classList.toggle('is-selfie', Cam.facing === 'user');
+    } catch {
+      Cam.flipNeedsTap = true;
+      rejectMedia('לחצו שוב כדי להחליף מצלמה.');
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && els.cameraLayer && !els.cameraLayer.hidden) closeCamera();
+    if (e.key === 'Escape') closeEnlarge();
+  });
 
   /* ================= Boot ================= */
   els.hudLabel.textContent = CFG.HUD_LABEL || 'Vice Capsule';
@@ -3613,19 +4154,63 @@
   restorePeople();
 
   refresh();
-  applyStep(currentName() ? 'media' : 'who');
+  applyStep('who');
   booted = true;
   setScreen(pass ? 'app' : 'gate');
+  lockForm(true);
+  if (els.bootCheck && pass) Overlay.show(els.bootCheck);
   watchLayout();
   requestAnimationFrame(() => document.body.classList.add('stage-anim'));
   checkOrientation();
   Stage.init();
   syncNameRow();
+  probeBatch();
 
-  Draft.probe().then(async () => {
-    const draft = await Draft.load();
+  function finishBoot(stepName) {
+    bootHold = false;
+    lockForm(false);
+    if (els.bootCheck && !els.bootCheck.hidden) Overlay.hide(els.bootCheck);
+    applyStep(stepName);
+    refresh();
+    syncNameRow();
+    renderPreview(false);
+    syncMediaChrome();
+  }
+
+  const draftWait = Draft.probe().then(() => Draft.load());
+  const timeoutMs = 1600;
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; }, timeoutMs);
+
+  draftWait.then(async (draft) => {
+    clearTimeout(timer);
+    await applyRestoredDraft(draft);
+  }).catch(() => {
+    finishBoot(currentName() ? 'media' : 'who');
+  });
+
+  setTimeout(async () => {
+    if (!bootHold) return;
+    if (store.get(STORE_KEYS.INFLIGHT)) {
+      if (els.bootCheck) Overlay.show(els.bootCheck);
+      const draft = await draftWait.catch(() => null);
+      await applyRestoredDraft(draft);
+      return;
+    }
+    if (!timedOut) return;
+    finishBoot(currentName() ? 'media' : 'who');
+    draftWait.then((draft) => {
+      if (!bootHold && draft) applyRestoredDraft(draft, true);
+    }).catch(() => {});
+  }, timeoutMs + 20);
+
+  async function applyRestoredDraft(draft, late) {
+    if (late && !bootHold) {
+      // Guest already saw a step; apply once only if they have not started editing.
+    }
     if (!draft) {
       if (!Draft.ok) sendAnyway = true;
+      if (bootHold) finishBoot(currentName() ? 'media' : 'who');
       return;
     }
     applyDraftPeople(draft);
@@ -3636,15 +4221,18 @@
     flushDraft();
     refresh();
     syncNameRow();
+    probeBatch();
 
-    if (draft.inFlight && draft.uploadId) {
+    if ((draft.inFlight && draft.uploadId) || store.get(STORE_KEYS.INFLIGHT)) {
       const attempt = attemptFromDraft(draft);
       lastAttempt = attempt;
+      if (bootHold) finishBoot(hasMedia() || draft.message ? 'review' : (currentName() ? 'media' : 'who'));
       if (pass) runSend(() => resumeSend(attempt), attempt);
       else pendingResume = attempt;
       return;
     }
-    if (draft.blob || draft.message) applyStep('review');
-    else if (currentName()) applyStep('media');
-  });
+    const stepName = (hasMedia() || draft.message) ? 'review' : (currentName() ? 'media' : 'who');
+    if (bootHold) finishBoot(stepName);
+    else applyStep(stepName);
+  }
 })();
