@@ -35,7 +35,7 @@ Deploy rules:
 
 - Pages files at branch root. Filename must be lowercase `style.css` (`README-ASSETS.md:39`).
 - Apps Script: Manage deployments → Edit → **New version**. Never **New deployment** (new `/exec` URL breaks the site) (`Code.gs:8-9`, `README-ASSETS.md:32`).
-- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=28` on `style.css` (`index.html:27`), `roster.js` (`index.html:275`), `app.js` (`index.html:276`). Before publish, run `node check_roster.js` in `vice-capsule-server/`.
+- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=29` on `style.css` (`index.html:27`), `roster.js` (`index.html:275`), `app.js` (`index.html:276`). Before publish, run `node check_roster.js` in `vice-capsule-server/`.
 
 `SCRIPT_URL` (only full paste in this map):
 
@@ -72,7 +72,7 @@ Deploy rules:
 
 ## 4. Load order and global contract
 
-`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=28` then `app.js?v=28`** at end of body (`index.html:275-276`). `app.js` is an IIFE (`app.js:1`) and reads:
+`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=29` then `app.js?v=29`** at end of body (`index.html:275-276`). `app.js` is an IIFE (`app.js:1`) and reads:
 
 | Global | Set in | Read in `app.js` |
 |---|---|---|
@@ -185,7 +185,7 @@ No id: `.inline-next` (one under `#nameInput`, one under `#messageInput`). Shown
 | `rotateLayer` | 270 | Portrait lock | **hidden** | `checkOrientation` |
 | `enlargeLayer` | 260 | Full-size media from the in-memory URL | **hidden** | `openEnlarge` / `closeEnlarge` |
 | `bootCheck` | 265 | Inert draft-check overlay for non-inflight boot | **hidden** | boot until `finishBoot`; inflight uses `#loadingScreen` |
-| `loadingKeep` | 221 | Fixed keep-open / return copy under the joke | no | static |
+| `loadingKeep` | 221 | Small keep-open / return copy pinned to the overlay bottom (`.loading-keep` absolute) | no | static |
 
 ### SVG sprite symbol ids (`index.html:32-44`)
 
@@ -662,7 +662,7 @@ Do not run `make_assets.py`. It overwrites `og.jpg` and `icon-180.png`. Platoon 
 
 **After UI / JS / CSS change**
 
-1. Bump `?v=` on `style.css`, `roster.js`, and `app.js` in `index.html` (`README-ASSETS.md:36`). Current: `28`.
+1. Bump `?v=` on `style.css`, `roster.js`, and `app.js` in `index.html` (`README-ASSETS.md:36`). Current: `29`.
 2. Wait for Pages cache (~10 min) or hard refresh on the live URL.
 3. Update this map + `.cursor/rules/app-map.mdc` if ids, functions, limits, or flows moved.
 
@@ -727,7 +727,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | Line | Node | Purpose |
 |---|---|---|
 | 5 | CSP meta | connect-src Apps Script |
-| 27 | `style.css?v=28` | CSS load |
+| 27 | `style.css?v=29` | CSS load |
 | 29 | `body.screen-gate` | Initial screen class |
 | 31-45 | SVG symbols | Icon sprite |
 | 48-64 | `.scene` | Backdrop, one-lane stage, `#gateArt` box (54-57), scrim, flash |
@@ -741,7 +741,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | 248-258 | `#outcomeScreen` | Fail / still saving |
 | 260-267 | `#enlargeLayer` / `#bootCheck` | Enlarge and draft-check overlays |
 | 270-273 | `#rotateLayer` | Rotate phone |
-| 275-276 | `roster.js` then `app.js` `?v=28` | Script load order |
+| 275-276 | `roster.js` then `app.js` `?v=29` | Script load order |
 
 ### `app.js` — every function / major const
 
