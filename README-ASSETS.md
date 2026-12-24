@@ -24,7 +24,7 @@ Source PNGs and any zip stay **out of** `main`. Convert with `../vice-capsule-se
 3. Crop a square around the head, grown so the chin stays inside the chip circle, and save `<id>-face.webp` at 192×192 quality 85.
 4. Flag files that are not RGBA, opaque pixels on the top edge or on the left/right edges in the top 60%, and light semi-transparent fringe. Write `faces_sheet.png` for a 64px circle review.
 
-`esco.png` maps to id `esko`, `ferber.png` to `farber`, `maor.png` to `david_maor`.
+`esco.png` maps to id `esko`, `ferber.png` to `ferber`, `maor.png` to `maor`.
 
 Link preview and icon: HTML mockups in `../vice-capsule-server/_ogwork/`, served over HTTP, screenshotted with headless Chrome or Edge (`--headless=new --hide-scrollbars --virtual-time-budget=3000`). The icon is rendered at 540×540 and resized to 180×180 with LANCZOS. `og.html` is 1200×630, then JPEG under 300KB.
 
@@ -33,7 +33,7 @@ Link preview and icon: HTML mockups in `../vice-capsule-server/_ogwork/`, served
 Rules:
 - `photo: ''` means "no image yet". The member still gets a chip (silhouette) but never appears on the loading-screen stage. There are no fallback URLs, so a missing file never causes a request.
 - No zip files in `main`. Anything in this folder is published with the site.
-- After every change, raise `?v=` on `style.css`, `roster.js` and `app.js` in `index.html` (now `?v=21`).
+- After every change, raise `?v=` on `style.css`, `roster.js` and `app.js` in `index.html` (now `?v=26`).
 - Every member with a `photo` also needs `hair` in `roster.js`: the first row, in %, with alpha > 24 when the photo is drawn at 75×100 (now 10 for esko, imri and kobi, 7 for the rest). Without it the gate measures the photo itself on that character's first swap, a main-thread decode that freezes the crossfade for 15ms on a laptop and about 100ms on a slow phone. To measure a new photo, open the site and run in the console: `(async (s) => { const i = new Image(); i.src = s; await i.decode(); const c = document.createElement('canvas'); c.width = 75; c.height = 100; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, 75, 100); const d = x.getImageData(0, 0, 75, 100).data; for (let y = 0; y < 100; y++) for (let k = 0; k < 75; k++) if (d[(y * 75 + k) * 4 + 3] > 24) return y; return 7; })('assets/platoon/<id>.webp')`.
 - Gate and loading art are tuned in `roster.js` → `CAPSULE_CONFIG.GATE_ART` / `LOADING_ART` (each line says its unit and safe range; out-of-range values fall back to the default). `SIZE` and `LIFT_PX` resize or move the gate character without touching the framing rules (the gate art box is placed once per layout; `SIZE` below 1 leaves the shoulders above the panel); `FADE_MS`, `HOLD_MS`, `DRIFT_X_PCT`, `DRIFT_Y_PCT` and `ZOOM` set the crossfade, the time on screen and the drift. The gate and the loading screen run the same art engine, and the gate's motion defaults equal the loading ones (800ms fades, a new character every 5s, 3% / 1.5% drift, +0.045 zoom). The Mission Passed glow strength is `--passed-hero-glow` at the top of the Mission Passed section in `style.css`.
 - A chip face that sits off-centre is fixed in `roster.js`, not by re-cropping: set the member's `face: { x, y, zoom }`. `x`/`y` are the point of the 192 crop (in % from left/top, normally between the eyes) that should land 50% across and 42% down the circle; `zoom` scales around that point. Safe ranges are in the comment above `PLATOON_ROSTER`. The crops end in opaque shoulders, so pulling a face up without enough zoom shows the cut edge at the bottom of the circle; check the chip at 40px and 52px.
@@ -47,7 +47,7 @@ The server file is `../vice-capsule-server/Code.gs`, outside this folder on purp
    - Limits you can tune at the top: `MAX_FILE_BYTES` (23MB; the site caps videos at 22MB), `MAX_DAILY_BYTES` (6GB per night, then uploads with a file return "the vault is full", text still works), `MAX_FILES` 30, `MAX_VIDEOS` 4, `MAX_BATCH_BYTES` 100MB. After this batch release, deploy Apps Script **New version first**, confirm the default GET returns `batch:true` and `maxFiles:30`, then publish Pages. Until that GET bit is live, guests can still pick and keep several local files; a multi-file send opens loading, uploads nothing, and shows Mission Failed with retry.
    - Run `node test_code_gs.js` in `vice-capsule-server/` after any edit; it exercises the server with mocked Google services.
 3. Deploy -> Manage deployments -> Edit (pencil) -> Version: **New version** -> Deploy. Never "New deployment", which creates a new `/exec` URL.
-4. In the editor, run `setupFolders()` once. Confirm Drive shows 16 person folders (`shitrit`, `turgeman`, …) plus `_other`. Run it again: still 17 folders. The event does not open until those folders exist.
+4. In the editor, run `setupFolders()` once. Confirm Drive shows 16 person folders (`shitrit`, `dor`, …) plus `_other`. Run it again: still 17 folders. The event does not open until those folders exist.
 5. Tests in a browser:
    - `<exec URL>?action=verify&code=<code in lowercase>` returns `{"ok":true,"code":"OK"}`.
    - `<exec URL>?action=verify&code=WRONG` returns `BAD_PASS`.
@@ -94,13 +94,13 @@ Phones: iPhone Safari, Android Chrome, a cheap or older Android, an iPhone SE-he
 - [ ] Photo + text gives two files with the same prefix (`date_time_<id8>_<name>`).
 - [ ] Five quick double-taps on send produce exactly one upload.
 - [ ] Airplane mode mid-upload: stay on loading and retry; after 2–3 visible `resumeSend` cycles, Mission Failed with media kept. Return with network auto-continues or one Failed+Retry. Files kept; no duplicate.
-- [ ] Screen lock may pause the upload; return continues on the same loading screen; one Drive copy. Kill tab mid-send, reopen: loading then Passed if files remain. Private mode kill: reattach, no crash. Loading line fits at 375×667 and 320×568.
-- [ ] "Pass the phone" clears the person and the stars, keeps the code, and restores the search placeholder. "Another one" keeps the same person.
+- [ ] Screen lock may pause the upload; return continues on the same loading screen; one Drive copy. Kill tab mid-send, reopen: loading then Passed if files remain. Private mode kill: reattach, no crash. Loading status, joke, and keep-open line fit at 375×667 and 320×568.
+- [ ] "Pass the phone" clears the person and the draft, keeps the code, leaves the five HUD stars unchanged, and restores the search placeholder. "Another one" keeps the same person.
 - [ ] `ALLOW_UPLOADS = false` deployed as a new version: the gate shows "the capsule is locked".
 - [ ] Mute works and is remembered; sound unlocks on the first touch on iOS. The iPhone silent switch mutes Web Audio; that's expected.
 - [ ] Reduced motion: fades remain; gate and loading drift follow `DRIFT_IN_REDUCED_MOTION` (on by default); the name-tap stage pan/zoom and the gate box glide stop.
 - [ ] VoiceOver still announces "שלב N מתוך 4".
-- [ ] Paste the Pages URL into WhatsApp with `?v=21` and check the new `og.jpg` card. If the in-app browser cannot upload, the sign says to open in Safari or Chrome.
+- [ ] Paste the Pages URL into WhatsApp with `?v=26` and check the new `og.jpg` card. If the in-app browser cannot upload, the sign says to open in Safari or Chrome.
 - [ ] Peak load: at least 6 phones, each tagging one person, upload a mix of photo, video and text; each ends in MISSION PASSED, STILL SAVING then PASSED, or a clean retry. No stuck loading, no SLOW_DOWN dead-end, one file set per send. The gate still accepts a new code during the burst.
 - [ ] Night: operator laptop stays on the Drive folder. If many phones show Still Saving, wait; do not redeploy. Do not raise the 22MB cap.
 - [ ] The QR code opens the GitHub Pages URL, not `/exec`. The printed sign shows the short URL as text under the QR code.

@@ -58,15 +58,15 @@ window.CAPSULE_CONFIG = {
 // face (optional, step 1 avatar only): x/y = the point of the 192 crop, in % from left/top, that lands at 50% across
 // and 42% down the circle; zoom scales around that point. Default { x: 50, y: 42, zoom: 1 } leaves the crop as is.
 // Safe: x 35–65, y 35–50, zoom 1–1.15 (below 1 or past the shoulders shows the crop's cut edge inside the circle).
-// photo/avatar נשארים '' עד שקיים קובץ אמיתי ב-assets/platoon/ (WebP שקוף, 750×1000, חיתוך פנים 192)
+// photo/avatar נשאריהם '' עד שקיים קובץ אמיתי ב-assets/platoon/ (WebP שקוף, 750×1000, חיתוך פנים 192)
 window.PLATOON_ROSTER = [
   { id: 'shitrit', name: 'שטרית', aliases: ['shitrit', 'שטרית'], photo: 'assets/platoon/shitrit.webp', avatar: 'assets/platoon/shitrit-face.webp', face: { x: 53, y: 42, zoom: 1 }, hair: 7 },
-  { id: 'turgeman', name: 'תורגמן', aliases: ['turgeman', 'תורג\'מן', 'תורגמן'], photo: '', avatar: '' },
-  { id: 'david_maor', name: 'דוד מאור', aliases: ['david', 'maor', 'דוד', 'מאור', 'david_maor', 'דוד מאור'], photo: 'assets/platoon/david_maor.webp', avatar: 'assets/platoon/david_maor-face.webp', face: { x: 47, y: 42, zoom: 1 }, hair: 7 },
+  { id: 'dor', name: 'דור', aliases: ['dor', 'דור'], photo: 'assets/platoon/dor.webp', avatar: 'assets/platoon/dor-face.webp', face: { x: 50, y: 42, zoom: 1 }, hair: 7 },
+  { id: 'maor', name: 'דוד מאור', aliases: ['david', 'maor', 'דוד', 'מאור', 'maor', 'דוד מאור'], photo: 'assets/platoon/maor.webp', avatar: 'assets/platoon/maor-face.webp', face: { x: 47, y: 42, zoom: 1 }, hair: 7 },
   { id: 'esko', name: 'אסקו', aliases: ['esko', 'esco', 'אסקו'], photo: 'assets/platoon/esko.webp', avatar: 'assets/platoon/esko-face.webp', face: { x: 47, y: 43, zoom: 1.02 }, hair: 10 },
-  { id: 'farber', name: 'פרבר', aliases: ['farber', 'פרבר'], photo: 'assets/platoon/farber.webp', avatar: 'assets/platoon/farber-face.webp', face: { x: 37.5, y: 47.5, zoom: 1.1 }, hair: 7 },
+  { id: 'ferber', name: 'פרבר', aliases: ['ferber', 'פרבר'], photo: 'assets/platoon/ferber.webp', avatar: 'assets/platoon/ferber-face.webp', face: { x: 37.5, y: 47.5, zoom: 1.1 }, hair: 7 },
   { id: 'kobi', name: 'קובי', aliases: ['kobi', 'קובי'], photo: 'assets/platoon/kobi.webp', avatar: 'assets/platoon/kobi-face.webp', face: { x: 61, y: 44.5, zoom: 1.04 }, hair: 10 },
-  { id: 'ari', name: 'ארי', aliases: ['ari', 'ארי'], photo: 'assets/platoon/ari.webp', avatar: 'assets/platoon/ari-face.webp', face: { x: 49.5, y: 42, zoom: 1 }, hair: 7 },
+  { id: 'ari', name: 'אריה', aliases: ['ari', 'אריה'], photo: 'assets/platoon/ari.webp', avatar: 'assets/platoon/ari-face.webp', face: { x: 49.5, y: 42, zoom: 1 }, hair: 7 },
   { id: 'benun', name: 'בנון', aliases: ['benun', 'בנון'], photo: 'assets/platoon/benun.webp', avatar: 'assets/platoon/benun-face.webp', face: { x: 52, y: 42, zoom: 1 }, hair: 7 },
   { id: 'gal', name: 'גל', aliases: ['gal', 'גל'], photo: 'assets/platoon/gal.webp', avatar: 'assets/platoon/gal-face.webp', face: { x: 42, y: 42, zoom: 1 }, hair: 7 },
   { id: 'imri', name: 'אימרי', aliases: ['imri', 'אימרי'], photo: 'assets/platoon/imri.webp', avatar: 'assets/platoon/imri-face.webp', face: { x: 55.5, y: 47.5, zoom: 1.1 }, hair: 10 },
@@ -85,7 +85,23 @@ window.MESSAGE_PROMPTS = [
   'פאדיחה אחת מהעבר או מהערב הזה שאסור לשכוח.',
   'מסר לעצמך של גיל 45: מה הכי חשוב שלא תשכח?',
   'מי לדעתך יהיה הראשון להירדם הערב ומי יסגור את הלילה?',
-  'דבר אחד שאתה רוצה להגיד לכל הפלוגה כשנפתח את זה ב-2041.'
+  'דבר אחד שאתה רוצה להגיד לכל הפלוגה כשנפתח את זה ב-2041.',
+  'מה המשפט שהמחלקה תצטט ממך ב-2041?',
+  'איזה רגע מהשירות אסור שישכח?',
+  'מי חייב לך טובה, ולמה?',
+  'תן תחזית: איפה כל אחד יהיה בעוד 15 שנה?',
+  'מה הדבר הכי וייס שעשיתם יחד?',
+  'כתוב לעצמך הוראה אחת לגיל 45.',
+  'איזה שיר חייב להתנגן כשנפתח את זה?',
+  'מה אתה רוצה שהילדים שלך ישמעו על הערב הזה?',
+  'מי יצחק ראשון כשנראה את התמונות?',
+  'תודה אחת למישהו מהמחלקה, בלי סיבה רשמית.',
+  'מה אסור שהמפקד יגלה על הלילה הזה?',
+  'אם היית יכול להשאיר חפץ אחד בקפסולה, מה זה היה?',
+  'משפט אחד לפלוגה, בלי נאום.',
+  'מה אתה מקווה שעדיין יהיה נכון ב-2041?',
+  'ספר בדיחה פנימית שרק אתם מבינים.',
+  'איזה כינוי מהמחלקה חייב להיכנס לתיק?'
 ];
 
 window.LOADING_PHRASES = [
@@ -93,5 +109,46 @@ window.LOADING_PHRASES = [
   'מבריח את הקובץ מעל וייס סיטי...',
   'משחד את השרת כדי לשמור 15 שנה...',
   'מנקה טביעות אצבע...',
-  'נועל בכספת של הפלוגה...'
+  'נועל בכספת של הפלוגה...',
+  'מסתיר את הראיות במחסן של טומי...',
+  'בודק שאין מצלמת אבטחה בדרך...',
+  'מעתיק את הקובץ לדיסקט של 2026...',
+  'סופר 15 שנה על האצבעות...',
+  'מוודא שהכספת לא נפתחת לפני 2041...',
+  'מוריד את הרעש כדי שהשכנים לא ישמעו...',
+  'מחליף לוחיות רישוי לשרת...',
+  'שם את זה מתחת למושב של הפרינץ...',
+  'סוגר את התיק. בלי עדים.',
+  'מעדכן את ה-GPS לכספת...',
+  'בודק שהחותמת על הכספת יבשה...',
+  'מחביא את הקובץ מאחורי השלט של ניאון...',
+  'חותם על הקפסולה בשעווה ורודה...',
+  'שולח את הראיות בלי לעבור במכס...',
+  'מכבה את האורות במחסן...',
+  'מוחק את היסטוריית החיפוש...',
+  'בודק שהשם על התיק נכון...',
+  'משאיר את המפתח אצל הפלוגה...',
+  'מעביר את הראיות לדלת האחורית...',
+  'סוגר את הכספת בסיבוב כפול...',
+  'מוודא שאף אחד לא צילם את המסך...',
+  'אורז את הערב לקופסה אחת...',
+  'שם פתק: לא לפתוח לפני 2041.',
+  'מחכה שהקו יתייצב...',
+  'בודק שהכספת עדיין ערה...',
+  'מעביר את הקובץ בלי להשאיר עקבות...'
+];
+
+window.PASSED_CLOSERS = [
+  'נתראה בדצמבר 2041.',
+  'הכספת נעולה עד דצמבר 2041.',
+  'הראיות בפנים. נפתח בדצמבר 2041.',
+  'נתראה כשנפתח את הכספת ב-2041.',
+  'המפתח אצל הפלוגה עד 2041.',
+  'התיק נסגר. נפתח אותו ב-2041.',
+  'שמור עד 2041. בלי עותק נוסף.',
+  'עד 2041, זה נשאר בינינו.',
+  'הקפסולה קיבלה את זה. נפתח ב-2041.',
+  'עוד ראיה לערב. נתראה בדצמבר 2041.',
+  'נעול עד 2041. אפשר להעביר את הטלפון.',
+  '2041 יחכה לזה.'
 ];

@@ -6,13 +6,14 @@
   const PROMPTS = Array.isArray(window.MESSAGE_PROMPTS) ? window.MESSAGE_PROMPTS : [];
   const PHRASES = Array.isArray(window.LOADING_PHRASES) && window.LOADING_PHRASES.length
     ? window.LOADING_PHRASES : ['נועל בכספת...'];
+  const CLOSERS = Array.isArray(window.PASSED_CLOSERS) && window.PASSED_CLOSERS.length
+    ? window.PASSED_CLOSERS : ['נתראה בדצמבר 2041.'];
 
   const STORE_KEYS = {
     PASS: 'vice_capsule_pass_2026',
     NAME: 'vice_capsule_name_2026',
     IDS: 'vice_capsule_ids_2026',
     MUTED: 'vice_capsule_muted_2026',
-    COUNT: 'vice_capsule_count_2026',
     INFLIGHT: 'vice_capsule_inflight_2026'
   };
 
@@ -127,6 +128,7 @@
     loadingMark: $('loadingMark'),
     loadingFill: $('loadingFill'),
     loadingPct: $('loadingPct'),
+    loadingStatus: $('loadingStatus'),
     loadingTipText: $('loadingTipText'),
     loadingKeep: $('loadingKeep'),
 
@@ -1043,8 +1045,6 @@
   let sending = false;
   let sendToken = 0;
   let lastAttempt = null;
-  let uploadCount = Number(store.get(STORE_KEYS.COUNT) || 0) || 0;
-  let lastPromptIdx = -1;
   let prevDone = { who: false, media: false, say: false };
   let booted = false;
 
@@ -1282,15 +1282,13 @@
     flushDraft();
   }
 
-  /* ================= HUD: wanted stars ================= */
-  function renderStars(isNew) {
-    const n = Math.min(uploadCount, 5);
+  /* ================= HUD: decorative stars ================= */
+  function paintHudStars() {
+    if (!els.wantedStars) return;
     els.wantedStars.textContent = '';
     for (let i = 0; i < 5; i++) {
-      const cls = (i < n ? 'on' : '') + (isNew && i === n - 1 ? ' is-new' : '');
-      els.wantedStars.appendChild(svgIcon('i-star', cls.trim()));
+      els.wantedStars.appendChild(svgIcon('i-star', 'on'));
     }
-    els.wantedStars.setAttribute('aria-label', `${uploadCount} העלאות הערב`);
   }
 
   /* ================= Screens ================= */
@@ -2360,10 +2358,7 @@
 
   els.diceBtn.addEventListener('click', () => {
     if (!PROMPTS.length) return;
-    let idx = Math.floor(Math.random() * PROMPTS.length);
-    if (PROMPTS.length > 1 && idx === lastPromptIdx) idx = (idx + 1) % PROMPTS.length;
-    lastPromptIdx = idx;
-    els.messageInput.placeholder = PROMPTS[idx];
+    els.messageInput.placeholder = promptBag.next();
     restartAnim(els.messageInput, 'micro-shake');
   });
 
@@ -2722,14 +2717,17 @@
       const pct = document.createElement('span');
       pct.className = 'pct';
       pct.setAttribute('dir', 'ltr');
-      pct.textContent = '0%';
+      const shown = Progress.held ? 1 : Progress.value;
+      pct.textContent = `${Math.round(shown * 100)}%`;
       submitLabel.appendChild(pct);
+      Progress.paint(shown);
     } else {
       submitLabel.appendChild(svgIcon('i-lock'));
       const he = document.createElement('span');
       he.textContent = sendAnyway ? 'שלח בכל זאת' : 'נעל בקפסולה';
       submitLabel.appendChild(he);
-      Progress.paint(0);
+      const fill = els.submitBtn.querySelector('.submit-fill');
+      if (fill) fill.style.transform = 'scaleX(0)';
     }
   }
 
@@ -2879,21 +2877,36 @@
   const Progress = {
     value: 0,
     timer: null,
+    held: false,
+    loadingOn() {
+      return Boolean(els.loadingScreen && !els.loadingScreen.hidden);
+    },
+    shownLoading() {
+      const n = parseInt(String((els.loadingPct && els.loadingPct.textContent) || '0'), 10);
+      return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0;
+    },
     paint(v) {
+      let shown = Math.max(0, Math.min(1, Number(v) || 0));
+      // Once complete() has painted 100%, loading UI stays at 100% until the next
+      // send reset after loading is gone. While loading is visible, never decrease.
+      if (this.held) shown = 1;
+      else if (this.loadingOn()) shown = Math.max(shown, this.value, this.shownLoading());
       const fill = els.submitBtn.querySelector('.submit-fill');
-      if (fill) fill.style.transform = `scaleX(${v.toFixed(3)})`;
+      if (fill) fill.style.transform = `scaleX(${shown.toFixed(3)})`;
       const pct = els.submitBtn.querySelector('.pct');
-      if (pct) pct.textContent = `${Math.round(v * 100)}%`;
-      if (els.loadingFill) els.loadingFill.style.transform = `scaleX(${v.toFixed(3)})`;
-      if (els.loadingPct) els.loadingPct.textContent = `${Math.round(v * 100)}%`;
+      if (pct) pct.textContent = `${Math.round(shown * 100)}%`;
+      if (els.loadingFill) els.loadingFill.style.transform = `scaleX(${shown.toFixed(3)})`;
+      if (els.loadingPct) els.loadingPct.textContent = `${Math.round(shown * 100)}%`;
     },
     set(v) {
       this.value = Math.max(this.value, Math.min(0.99, v));
       this.paint(this.value);
     },
     reset() {
+      if (this.loadingOn()) return;
       clearInterval(this.timer);
       this.timer = null;
+      this.held = false;
       this.value = 0;
       this.paint(0);
     },
@@ -2927,6 +2940,7 @@
       clearInterval(this.timer);
       this.timer = null;
       this.value = 1;
+      this.held = true;
       this.paint(1);
     }
   };
@@ -3024,23 +3038,25 @@
     els.loadingTipText.textContent = text;
     els.loadingTipText.classList.add('is-swap');
   }
+  function paintStatus(text) {
+    if (!els.loadingStatus) return;
+    els.loadingStatus.textContent = text || '';
+  }
+  function refreshLoadingStatus() {
+    if (fileTip) paintStatus(fileTip);
+    else if (resumeTip) paintStatus('ממשיכים לשמור...');
+    else paintStatus('');
+  }
   function setFileTip(text) {
     fileTip = text || '';
-    if (fileTip) paintTip(fileTip);
+    if (fileTip) paintStatus(fileTip);
   }
   function startPhrases() {
-    let i = 0;
-    if (fileTip) paintTip(fileTip);
-    else if (resumeTip) paintTip('ממשיכים לשמור...');
-    else if (els.loadingTipText) els.loadingTipText.textContent = PHRASES[0];
-    clearInterval(phraseTimer);
+    refreshLoadingStatus();
+    if (phraseTimer) return;
+    if (els.loadingTipText) els.loadingTipText.textContent = phraseBag.next();
     phraseTimer = setInterval(() => {
-      if (fileTip) {
-        paintTip(fileTip);
-        return;
-      }
-      i = (i + 1) % PHRASES.length;
-      paintTip(resumeTip ? PHRASES[i] : PHRASES[i]);
+      paintTip(phraseBag.next());
     }, 2800);
   }
   function stopPhrases() {
@@ -3048,6 +3064,7 @@
     phraseTimer = null;
     fileTip = '';
     resumeTip = false;
+    paintStatus('');
   }
 
   function waitFrames(n) {
@@ -3065,6 +3082,35 @@
     }
     return a;
   }
+
+  function makeBag(list, fallback) {
+    const src = Array.isArray(list) ? list.slice() : [];
+    let bag = [];
+    let i = 0;
+    let last = '';
+    function refill() {
+      bag = shuffleMembers(src);
+      i = 0;
+      if (bag.length > 1 && bag[0] === last) {
+        const j = 1 + Math.floor(Math.random() * (bag.length - 1));
+        const swap = bag[0];
+        bag[0] = bag[j];
+        bag[j] = swap;
+      }
+    }
+    return {
+      next() {
+        if (!src.length) return fallback;
+        if (i >= bag.length) refill();
+        last = bag[i];
+        return bag[i++];
+      }
+    };
+  }
+
+  const phraseBag = makeBag(PHRASES, 'נועל בכספת...');
+  const promptBag = makeBag(PROMPTS, '');
+  const closerBag = makeBag(CLOSERS, 'נתראה בדצמבר 2041.');
 
   // Loading art: the shared ArtLoop over LOADING_ART; shuffled order, sender never first.
   const loadArt = ArtLoop({
@@ -3598,7 +3644,6 @@
     }
     await handleOutcome(outcome || { type: 'failed', reason: 'NETWORK' }, attempt);
     stopPhrases();
-    Progress.reset();
     renderSubmit();
   }
 
@@ -3777,11 +3822,27 @@
       uploadId = oldId;
       return { type: 'failed', reason: 'NETWORK' };
     }
-    if (st.ok === true && st.code === 'SAVED') return { type: 'passed' };
+    if (st.ok === true && st.code === 'SAVED') {
+      uploadId = newUploadId();
+      heldUploadId = null;
+      heldPayloadSig = '';
+      savedParts = [];
+      batchFrozen = false;
+      return null;
+    }
     if (st.code === 'BAD_PASS' || st.code === 'LOCKED') return { type: 'code', code: st.code };
     if (st.code === 'PENDING') {
       uploadId = oldId;
-      return pollStatus(probe);
+      const done = await pollStatus(probe);
+      if (done && done.type === 'passed') {
+        uploadId = newUploadId();
+        heldUploadId = null;
+        heldPayloadSig = '';
+        savedParts = [];
+        batchFrozen = false;
+        return null;
+      }
+      return done;
     }
     if (st.have && haveTokens(st.have).length) {
       uploadId = oldId;
@@ -3950,16 +4011,11 @@
     if (!els.passedStars) return;
     els.passedStars.textContent = '';
     for (let i = 0; i < 5; i++) {
-      const star = svgIcon('i-star', i === 4 ? 'is-new' : '');
-      els.passedStars.appendChild(star);
+      els.passedStars.appendChild(svgIcon('i-star', 'on'));
     }
   }
 
   async function onPassed(a) {
-    uploadCount += 1;
-    store.set(STORE_KEYS.COUNT, uploadCount);
-    renderStars(true);
-
     clearMediaHard();
     els.messageInput.value = '';
     uploadId = null;
@@ -4009,7 +4065,7 @@
     line1.append(` ${verb} בקפסולה.`);
     const line2 = document.createElement('span');
     line2.className = 'passed-line';
-    line2.textContent = 'נתראה בדצמבר 2041.';
+    line2.textContent = closerBag.next();
     els.passedSummary.append(line1, line2);
 
     const tagged = (a.members && a.members.length) ? a.members : selectedMembers;
@@ -4056,9 +4112,6 @@
     clearMediaHard();
     savedParts = [];
     batchFrozen = false;
-    uploadCount = 0;
-    store.set(STORE_KEYS.COUNT, 0);
-    renderStars(false);
     highlightChips();
     onNameChanged();
     await closeOverlays(() => goStep('who', { instant: true }));
@@ -4286,7 +4339,8 @@
 
   /* ================= Boot ================= */
   els.hudLabel.textContent = CFG.HUD_LABEL || 'Vice Capsule';
-  renderStars(false);
+  store.del('vice_capsule_count_2026');
+  paintHudStars();
   renderChips();
   restorePeople();
 
@@ -4299,6 +4353,7 @@
   if (inflightBoot) {
     if (els.loadingScreen) els.loadingScreen.hidden = false;
     showLoading();
+    resumeTip = true;
     startPhrases();
   } else if (els.bootCheck && pass) Overlay.show(els.bootCheck);
   watchLayout();

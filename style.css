@@ -242,10 +242,19 @@ body.screen-gate .scene-scrim {
   border-radius: var(--r-pill);
 }
 body.screen-gate .hud-label { display: none; }
-.hud-stars { display: flex; gap: 3px; color: var(--text); }
-.hud-stars .icon { width: 16px; height: 16px; stroke-width: 1.6; color: rgba(255, 255, 255, 0.28); }
-.hud-stars .icon.on { color: var(--text); fill: currentColor; }
-.hud-stars .icon.is-new { animation: star-blink 900ms steps(2) 3; }
+.hud-stars { display: flex; gap: 3px; color: #ffb35c; }
+.hud-stars .icon,
+.hud-stars .icon.on {
+  width: 16px; height: 16px; stroke-width: 1.6;
+  color: #ffb35c;
+  fill: currentColor;
+}
+@supports (color: color-mix(in srgb, #ff5a8a, #ffb35c)) {
+  .hud-stars .icon,
+  .hud-stars .icon.on {
+    color: color-mix(in srgb, var(--accent) 45%, var(--amber));
+  }
+}
 
 .icon-btn {
   width: 44px; height: 44px;
@@ -871,17 +880,26 @@ form[aria-busy="true"] .btn-ghost { opacity: 0.5; pointer-events: none; }
 .passed.is-entering .passed-hero-box::before { animation: fade-in 600ms var(--ease-out) both; }
 .passed-stars {
   display: flex; gap: 6px; justify-content: center;
-  margin: 8px 0 4px; color: var(--text);
+  margin: 8px 0 4px; color: #ffb35c;
 }
 .passed.is-entering .passed-stars { animation: fade-in 320ms var(--ease-out) both; }
-.passed-stars .icon { width: 16px; height: 16px; fill: currentColor; }
-.passed-stars .icon.is-new { animation: star-blink 900ms steps(2) 3; }
+.passed-stars .icon {
+  width: 16px; height: 16px;
+  color: #ffb35c;
+  fill: currentColor;
+}
+@supports (color: color-mix(in srgb, #ff5a8a, #ffb35c)) {
+  .passed-stars,
+  .passed-stars .icon {
+    color: color-mix(in srgb, var(--accent) 45%, var(--amber));
+  }
+}
 .passed.no-art { justify-content: center; }
 .passed.no-art .passed-content { margin-top: 0; }
 .passed.no-art .passed-stars { margin-bottom: 14px; }
 .passed-content {
   position: relative; width: 100%; max-width: 520px;
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 22px;
   text-align: center;
   margin-top: -36px;
 }
@@ -897,7 +915,7 @@ form[aria-busy="true"] .btn-ghost { opacity: 0.5; pointer-events: none; }
 }
 .passed.is-entering .passed-title { animation: slam 620ms var(--spring) 150ms both; }
 .passed-summary {
-  margin: 0 0 8px; font-size: 15px; font-weight: 500;
+  margin: 0; font-size: 15px; font-weight: 500; line-height: 1.45;
   color: var(--muted);
   max-width: 28em;
 }
@@ -985,8 +1003,20 @@ form[aria-busy="true"] .btn-ghost { opacity: 0.5; pointer-events: none; }
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+.loading-status {
+  margin: 8px 0 0;
+  max-width: 28em;
+  min-height: 1.35em;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .loading-tip {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   max-width: 28em;
   min-height: calc(2 * 1.45em); line-height: 1.45;
   font-size: 15px; font-weight: 400;
@@ -1058,11 +1088,12 @@ form[aria-busy="true"] .btn-ghost { opacity: 0.5; pointer-events: none; }
 
 @media (max-height: 600px) {
   .passed-hero-box { height: min(40svh, 280px); }
-  .loading-art { height: min(34svh, 280px); }
-  .loading-track { margin-top: 18px; }
-  .loading-pct { margin-top: 10px; }
-  .loading-tip { margin-top: 8px; min-height: calc(2 * 1.35em); font-size: 14px; }
-  .loading-keep { margin-top: 6px; font-size: 12px; }
+  .loading-art { height: min(32svh, 240px); }
+  .loading-track { margin-top: 12px; }
+  .loading-pct { margin-top: 8px; }
+  .loading-status { margin-top: 6px; min-height: 1.3em; font-size: 12px; }
+  .loading-tip { margin-top: 6px; min-height: calc(2 * 1.3em); font-size: 14px; }
+  .loading-keep { margin-top: 4px; font-size: 12px; }
   body.screen-gate .gate-sub { display: none; }
   body.screen-gate .panel { padding: 12px 14px; }
   body.screen-gate .btn-xl { min-height: 48px; }
@@ -1119,7 +1150,6 @@ form[aria-busy="true"] .btn-ghost { opacity: 0.5; pointer-events: none; }
 @keyframes seg-pulse { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes passed-glow { 0% { opacity: 0; } 55% { opacity: 1; } 100% { opacity: 0.7; } }
 @keyframes tip-swap { from { opacity: 0; } to { opacity: 1; } }
-@keyframes star-blink { 0% { opacity: 1; } 50% { opacity: 0.15; } }
 @keyframes step-in-fwd { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 @keyframes step-out-fwd { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
 @keyframes step-in-back { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }

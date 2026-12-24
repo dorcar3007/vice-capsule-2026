@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "es2020",
+    "lib": ["es2020", "dom"],
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": false,
+    "maxNodeModuleJsDepth": 0
+  },
+  "include": ["roster.js", "app.js", "globals.d.ts"]
+}
