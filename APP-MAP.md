@@ -24,8 +24,8 @@ Hebrew RTL GTA-Vice-themed time capsule for a platoon. Guests enter a passcode f
 | Surface | Path / URL | Owns |
 |---|---|---|
 | Site (GitHub Pages root) | `c:\Users\mrdor\OneDrive\שולחן העבודה\main` | `index.html`, `app.js`, `roster.js`, `style.css`, `README-ASSETS.md`, `assets/**` |
-| Server (outside site) | `c:\Users\mrdor\OneDrive\שולחן העבודה\vice-capsule-server` | `Code.gs`, `test_code_gs.js`, `make_assets.py` |
-| Drive vault | `FOLDER_ID` in `Code.gs:11` | Uploaded media + notes. Must not be public (`README-ASSETS.md:78`). |
+| Server (outside site) | `c:\Users\mrdor\OneDrive\שולחן העבודה\vice-capsule-server` | `Code.gs`, `test_code_gs.js`, `check_roster.js`, `convert_platoon.py`, `make_assets.py` |
+| Drive vault | `FOLDER_ID` in `Code.gs:13` | Uploaded media + notes. Must not be public. |
 
 Data flow: browser → `CAPSULE_CONFIG.SCRIPT_URL` (`roster.js:2`) → Apps Script `doGet`/`doPost` → Drive folder.
 
@@ -35,7 +35,7 @@ Deploy rules:
 
 - Pages files at branch root. Filename must be lowercase `style.css` (`README-ASSETS.md:39`).
 - Apps Script: Manage deployments → Edit → **New version**. Never **New deployment** (new `/exec` URL breaks the site) (`Code.gs:8-9`, `README-ASSETS.md:32`).
-- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=27` on `style.css` (`index.html:27`), `roster.js` (`index.html:275`), `app.js` (`index.html:276`).
+- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=28` on `style.css` (`index.html:27`), `roster.js` (`index.html:275`), `app.js` (`index.html:276`). Before publish, run `node check_roster.js` in `vice-capsule-server/`.
 
 `SCRIPT_URL` (only full paste in this map):
 
@@ -55,22 +55,24 @@ Deploy rules:
 | `style.css` | 1177 | Fonts, tokens, layout, screens, steps, overlays, motion |
 | `globals.d.ts` | 59 | Editor-only `Window` typings for the classic-script globals. Not loaded by the page |
 | `jsconfig.json` | 12 | Language-service project: DOM + ES2020, includes the site scripts and `globals.d.ts` |
-| `README-ASSETS.md` | 115 | Asset swap, Apps Script deploy, Pages, schedule, device checklist |
+| `README-ASSETS.md` | 140 | Asset swap, Apps Script deploy, Pages, schedule, device checklist |
 | `assets/**` | brand, fonts, grain, unused bg SVGs, 16 WebP busts + 16 face crops | Static media; see §15 |
 
 ### Server (`vice-capsule-server/`)
 
 | File | Lines | Owns |
 |---|---|---|
-| `Code.gs` | 885 | Auth, lock, per-person folders, batch writes, status, throttles, limits |
-| `test_code_gs.js` | 726 | Node harness with mocked Google services, folder-level Drive mocks |
+| `Code.gs` | 928 | Auth, lock, per-person folders, batch writes, status, throttles, limits, `setupFolders` / `verifyFolders` |
+| `test_code_gs.js` | 779 | Node harness with mocked Google services, folder-level Drive mocks |
+| `check_roster.js` | 96 | `node check_roster.js` — fail if site roster, `MEMBERS`, aliases, or photo files drift |
+| `convert_platoon.py` | 404 | PNG → roster WebP filenames. Do not run on event day. |
 | `make_assets.py` | 236 | Placeholder SVG/raster writer into `../main/assets/`. Do not run unless asked. |
 
 ---
 
 ## 4. Load order and global contract
 
-`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=27` then `app.js?v=27`** at end of body (`index.html:275-276`). `app.js` is an IIFE (`app.js:1`) and reads:
+`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=28` then `app.js?v=28`** at end of body (`index.html:275-276`). `app.js` is an IIFE (`app.js:1`) and reads:
 
 | Global | Set in | Read in `app.js` |
 |---|---|---|
@@ -272,7 +274,11 @@ Comment `roster.js:11-12`: 22MB video ≈ 29.3MB Base64, under server 30MB-ish c
 
 `{ id, name, aliases, photo, avatar[, face][, hair] }` — no `accent`. `hair` (integer %, every member with a photo) = first row with alpha > 24 when the photo is drawn at 75×100; it seeds `hairMarks` so the gate never scans at a swap (v15 values: esko, imri, kobi 10; the rest 7).
 
-16 ids: `shitrit`, `dor`, `david_maor`, `esko`, `farber`, `kobi`, `ari`, `benun`, `gal`, `imri`, `levy`, `lior`, `meydad`, `omer`, `or`, `tsah`. Most members point at `assets/platoon/<id>.webp` and `<id>-face.webp`. Exceptions, because the Drive folder keys stay `david_maor` / `farber` while the files keep the source names: `david_maor` uses `assets/platoon/maor.webp` and `maor-face.webp`; `farber` uses `assets/platoon/ferber.webp` and `ferber-face.webp`. Every member carries a tuned `face` (v13; between-the-eyes point centred across; the crops' eyes sit at 49–66% and every crop ends in opaque shoulders, so vertical lift is limited to what keeps the cut edge outside the circle). `dor` uses `{ x: 50, y: 42, zoom: 1 }` and `hair: 7`. A stored `vice_capsule_ids_2026` value of `maor` or `ferber` is dropped by `keepOneRoster`; the guest picks the card again.
+Frozen Drive ids (never rename on event night): `shitrit`, `dor`, `david_maor`, `esko`, `farber`, `kobi`, `ari`, `benun`, `gal`, `imri`, `levy`, `lior`, `meydad`, `omer`, `or`, `tsah`. Chip names stay Hebrew: שטרית, דור, דוד מאור, אסקו, פרבר, קובי, אריה, בנון, גל, אימרי, לוי, ליאור, מידד, עומר, אור, צח. `Code.gs` `MEMBERS` keys, names, and aliases must match this list. English nicknames and last names are aliases only. Photo paths are explicit fields and are never derived from the id. Most members point at `assets/platoon/<id>.webp` and `<id>-face.webp`. Exceptions: `david_maor` uses `assets/platoon/maor.webp` and `maor-face.webp`; `farber` uses `assets/platoon/ferber.webp` and `ferber-face.webp`.
+
+Aliases, same on site and server: `dor` dor/דור; `esko` esko/esco/אסקו; `david_maor` david_maor/maor/david/דוד מאור/מאור/דוד; `shitrit` shitrit/שטרית; `levy` levy/levi/לוי; `benun` benun/בנון; `tsah` tsah/צח; `kobi` kobi/קובי; `farber` farber/ferber/פרבר; `omer` omer/עומר; `imri` imri/אימרי; `gal` gal/edelshtein/גל/אדלשטיין/גל אדלשטיין; `meydad` meydad/מידד; `lior` lior/ליאור; `or` or/valerstein/אור/ולרשטיין/אור ולרשטיין; `ari` ari/אריה/ארי.
+
+Every member carries a tuned `face` (v13; between-the-eyes point centred across; the crops' eyes sit at 49–66% and every crop ends in opaque shoulders, so vertical lift is limited to what keeps the cut edge outside the circle). `dor` uses `{ x: 50, y: 42, zoom: 1 }` and `hair: 7`. A stored `vice_capsule_ids_2026` value of `maor` or `ferber` is dropped by `keepOneRoster`; the guest picks the card again. A stale POST `memberIds` of `maor` or `ferber` is rewritten on the server to `david_maor` or `farber`.
 
 **Rule:** `photo: ''` = chip with silhouette, **never** on loading-screen stage, **no fallback URL** for the member photo. Chip `img` uses `avatar`, and the error handler may swap to `SILHOUETTE`.
 
@@ -499,16 +505,16 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 
 ## 13. Server map (`Code.gs`)
 
-### Constants (`Code.gs:11-46`)
+### Constants (`Code.gs:13-54`)
 
 | Name | Line | Value / rule |
 |---|---|---|
-| `FOLDER_ID` | 11 | Drive folder for writes |
-| `EVENT_PASSCODE` | 12 | **`CHANGE_ME`** in this checkout. Real code lives only in the Apps Script editor. Fail-closed until changed. |
-| `ALLOW_UPLOADS` | 13 | `true`. Set `false` to lock the night. |
-| `MAX_FILE_BYTES` | 15 | 23 MiB decoded |
-| `MAX_DAILY_BYTES` | 16 | 6 GiB per Jerusalem calendar day |
-| `MAX_MESSAGE_CHARS` | 17 | 4000 (site textarea matches) |
+| `FOLDER_ID` | 13 | Drive folder for writes |
+| `EVENT_PASSCODE` | 14 | **`CHANGE_ME`** in this checkout. Real code lives only in the Apps Script editor. Fail-closed until changed. |
+| `ALLOW_UPLOADS` | 15 | `true`. Set `false` to lock the night. |
+| `MAX_FILE_BYTES` | 17 | 23 MiB decoded |
+| `MAX_DAILY_BYTES` | 18 | 6 GiB per Jerusalem calendar day |
+| `MAX_MESSAGE_CHARS` | 19 | 4000 (site textarea matches) |
 | `MAX_NAME_CHARS` | 20 | 40 (site name input matches) |
 | `MAX_TAGS` | 21 | 1 id per send |
 | `MAX_FILES` | 22 | 30 media parts per batch |
@@ -520,15 +526,16 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 | `SAVED_CACHE_SEC` | 28 | 21600 |
 | `LOCK_WAIT_MS` | 29 | 20000 |
 | `UUID_RE` | 32 | uploadId must be UUID |
-| `MIME_EXT` / `EXT_MIME` / `ISO_BMFF_ATOMS` | 56-77 | allowlist + sniff |
+| `MEMBERS` | 38 | Frozen Drive ids, Hebrew names, aliases. Must match `roster.js`. |
+| `MIME_EXT` / `EXT_MIME` / `ISO_BMFF_ATOMS` | 57-78 | allowlist + sniff |
 
-`isOpen_()` (`Code.gs:317`): `ALLOW_UPLOADS && passcode !== 'CHANGE_ME' && length >= 6`. Else every gated request returns `LOCKED`.
+`isOpen_()` (`Code.gs:355`): `ALLOW_UPLOADS && passcode !== 'CHANGE_ME' && length >= 6`. Else every gated request returns `LOCKED`.
 
-`passOk_`: trim + case-insensitive compare (`Code.gs:310`).
+`passOk_`: trim + case-insensitive compare (`Code.gs:360`).
 
-`setupFolders()` (`Code.gs:296`) creates any missing person folder plus `_other` under the vault root. Run it from the editor before the event. Running it twice still leaves 17 folders.
+`setupFolders()` (`Code.gs:323`) creates any missing folder from `Object.keys(MEMBERS).concat(['_other'])`, reuses an existing folder with that exact name, writes `fold_<id>` for every key, logs `id -> folder name`, and returns the 17 names. It throws if any of the 16 ids or `_other` is missing. Run it from the editor before the event. Running it twice still leaves exactly `shitrit`, `dor`, `david_maor`, `esko`, `farber`, `kobi`, `ari`, `benun`, `gal`, `imri`, `levy`, `lior`, `meydad`, `omer`, `or`, `tsah`, `_other`. `verifyFolders()` (`Code.gs:339`) only checks and logs; it does not create folders. `folderFor_` can still create a missing folder on first upload, but the event should not depend on that.
 
-### `doGet` (`Code.gs:48`)
+### `doGet` (`Code.gs:80`)
 
 | `action` | Auth | Result |
 |---|---|---|
@@ -537,7 +544,7 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 | default (no/other action) | none | `{ok:true, service:'VICE CAPSULE 2026-2041', uploadsOpen, batch:true, maxFiles:30}` |
 | throw | — | `SERVER` |
 
-### `doPost` (`Code.gs:77`)
+### `doPost` (`Code.gs:116`)
 
 1. `isOpen_` else `LOCKED`.
 2. URL `parameter.code` must pass **before** body parse.
@@ -548,15 +555,15 @@ Client-only MSG keys: `PASS_CHANGED`, `NO_NET_GATE`, `NO_NET_SEND`, `SAVING`, `C
 7. `id8_(uploadId)` else `BAD_REQUEST`.
 8. If `fileData`: estimate bytes, `TOO_BIG`; `resolveMime_`; `sniffOk_` else `BAD_TYPE`.
 9. No message and no file → `EMPTY`.
-10. `resolveFolders_`: non-empty `memberIds` must be exactly one unique allowlist id (length > 1 → `BAD_REQUEST`); else `customName` → `_other`; else v15 `senderName` alias match, unmatched → `_other`. Folder keys are stored sorted.
+10. `resolveFolders_` (`Code.gs:495`): non-empty `memberIds` must be length 1. If that value is a `MEMBERS` key, use it. Else if it uniquely matches one member name or alias, rewrite it to the canonical key (`maor` → `david_maor`, `ferber` → `farber`). Else `BAD_REQUEST`. Length > 1 → `BAD_REQUEST`. Empty `memberIds` falls through to `customName` → `_other`, then v15 `senderName` unique alias match, unmatched → `_other`. Folder keys are stored sorted.
 11. `LockService.tryLock(20000)` else `SLOW_DOWN`.
 12. Inside lock: complete record → `dup:true`; pending → `PENDING`; stale `r` with no pending is refunded with `day = max(0, day - r)`; reserve `s × folders still missing media`; set `pending_<id8>`.
 13. After the lock, write each missing note/media into each folder. `hasFile_` skips a name that already exists. Pending is refreshed before each write. `USE_MAKE_COPY` may copy later media files from the first written file.
 14. Success `{ok:true,code:'OK',files:written}`. Catch refunds remaining `r` and returns `SERVER` (or `SLOW_DOWN` if folder lookup could not lock). Finally remove pending key.
 15. Legacy string records (`n` / `nm`) still dup when complete, and an incomplete legacy send finishes on the vault root.
-16. Payloads with `partCount` go to `doPostBatch_` (`Code.gs:710`): creating POST stores `wantNote`; later POSTs must match; SHA-256 `h` of the UTF-8 note; POST OK returns `{ok,code:'OK',have,c}`; complete retry returns `dup:true,have,c`; quota reserves this unwritten part only.
+16. Payloads with `partCount` go to `doPostBatch_` (`Code.gs:753`): creating POST stores `wantNote`; later POSTs must match; SHA-256 `h` of the UTF-8 note; POST OK returns `{ok,code:'OK',have,c}`; complete retry returns `dup:true,have,c`; quota reserves this unwritten part only.
 
-Wrong codes use bucket `bad` 60/60s (`badPass_` `Code.gs:190`) so they cannot starve guests.
+Wrong codes use bucket `bad` 60/60s (`badPass_` `Code.gs:364`) so they cannot starve guests.
 
 ### Drive naming (`Code.gs:148-164`)
 
@@ -568,7 +575,7 @@ Prefix: `yyyy-MM-dd_HH-mm-ss_<id8>_<server member name or cleaned custom name>` 
 - Photo/video + text: **two files, same prefix**; note written first.
 - Retry after partial write writes only the missing part (`test_code_gs.js:159-168`).
 
-`clean_`: strips path chars, bidi marks, collapses space (`Code.gs:264`).
+`clean_`: strips path chars, bidi marks, collapses space (`Code.gs:663`).
 
 ### Limits vs site
 
@@ -592,7 +599,10 @@ Run in `vice-capsule-server/`:
 
 ```
 node test_code_gs.js
+node check_roster.js
 ```
+
+`check_roster.js` fails unless roster ids === `MEMBERS` keys, Hebrew names match, aliases match, every roster id is in that member’s aliases, every photo and avatar file exists, no alias belongs to two people, and `setupFolders()` expected count is `MEMBERS + _other`.
 
 Harness (`test_code_gs.js:5-52`): reads `Code.gs`, replaces `EVENT_PASSCODE` with a test fixture (not the live code), optionally sets `ALLOW_UPLOADS` false or tiny `MAX_DAILY_BYTES`. Mocks `CacheService`, `PropertiesService`, `LockService`, `DriveApp`, `Utilities`, `MimeType`, `ContentService`.
 
@@ -617,7 +627,7 @@ Proven behaviors (`test_code_gs.js:64-203`): fail-closed `CHANGE_ME` / short cod
 
 Font files present: `anton-latin-400-normal.woff2`, `heebo-{hebrew,latin}-{500,800}-normal.woff2`, `secular-one-{hebrew,latin}-400-normal.woff2`.
 
-Do not run `make_assets.py`. It overwrites `og.jpg` and `icon-180.png`. Platoon conversion lives in `../vice-capsule-server/convert_platoon.py`.
+Do not run `make_assets.py`. It overwrites `og.jpg` and `icon-180.png`. Platoon conversion lives in `../vice-capsule-server/convert_platoon.py` and writes the filenames already in `roster.js` (`maor.webp`, `ferber.webp`). Do not run that converter on event day.
 
 ---
 
@@ -652,16 +662,17 @@ Do not run `make_assets.py`. It overwrites `og.jpg` and `icon-180.png`. Platoon 
 
 **After UI / JS / CSS change**
 
-1. Bump `?v=` on `style.css`, `roster.js`, and `app.js` in `index.html` (`README-ASSETS.md:36`). Current: `27`.
+1. Bump `?v=` on `style.css`, `roster.js`, and `app.js` in `index.html` (`README-ASSETS.md:36`). Current: `28`.
 2. Wait for Pages cache (~10 min) or hard refresh on the live URL.
 3. Update this map + `.cursor/rules/app-map.mdc` if ids, functions, limits, or flows moved.
 
 **After `Code.gs` change**
 
-1. `node test_code_gs.js` in `vice-capsule-server/`.
-2. Paste into the Apps Script project (not the site).
+1. `node test_code_gs.js` and `node check_roster.js` in `vice-capsule-server/`.
+2. Paste into the Apps Script project (not the site). Keep the real passcode in the editor only.
 3. Deploy **New version** on the **existing** deployment.
-4. Smoke: verify lowercase OK, wrong code `BAD_PASS`, unknown status `UNKNOWN` (`README-ASSETS.md:34-36`).
+4. Run `setupFolders()`, then `verifyFolders()`. Confirm the 17 frozen folder names and no new `maor` / `ferber` folders.
+5. Smoke: verify lowercase OK, wrong code `BAD_PASS`, unknown status `UNKNOWN`, default GET `uploadsOpen` / `batch:true` / `maxFiles:30` (`README-ASSETS.md`).
 
 **Asset swap**
 
@@ -678,12 +689,12 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | User intent | Read first | Edit these | Also check | Do not |
 |---|---|---|---|---|
 | Wrong passcode / BUSTED | §9; `busted` `app.js:1644`; gate submit `app.js:1660` | `MSG.BAD_PASS`; `busted()`; server `passOk_` / `badPass_` | `BAD_PASS` vs network (`NO_NET_GATE`); lowercase accepted | Treat network fail as BUSTED; write Drive on bad pass |
-| Gate locked / `ALLOW_UPLOADS` | `isOpen_` `Code.gs:317`; send `handleOutcome` `app.js:3557` | `ALLOW_UPLOADS` in Apps Script editor copy of `Code.gs` | `EVENT_PASSCODE` still `CHANGE_ME` also locks; deploy New version | New deployment; copy `Code.gs` into site |
+| Gate locked / `ALLOW_UPLOADS` | `isOpen_` `Code.gs:355`; send `handleOutcome` `app.js:3557` | `ALLOW_UPLOADS` in Apps Script editor copy of `Code.gs` | `EVENT_PASSCODE` still `CHANGE_ME` also locks; deploy New version | New deployment; copy `Code.gs` into site |
 | Step flow / back button | §5 app form; §9; `goStep` `app.js:2419`; `onNext` `app.js:2701`; `armGuard` `app.js:2387`; popstate `app.js:3766` | step functions; HTML step ids | `navLock`, `returnTo`, `preparing`, `canLeave` | Mirror every step into history; `history.back()` from `#stepBack` |
 | Gate character size / position / motion / hand-off | §16 gate art; §9 hand-off; `ArtLoop` `app.js:444`; `placeGateArt` `app.js:1328`; `startGateArt` / `stopGateArt` `app.js:1360-1377`; `fitGateArt` `app.js:1443`; `GATE_ART` `roster.js:24` | `GATE_ART` knobs (`SIZE`, `LIFT_PX`, motion) | loading must stay identical (shared `ArtLoop`; loading passes no `place` / `instantFirst`); cover rule; 0 rAF on gate idle | Re-fit per frame or per character; move the box while a character is on screen; give Stage the gate again |
 | Step 1 does not fit / card size / face off-centre | §10; `fitCards` `app.js:1482`; `.panel.is-who` `style.css:595`; member `face` + `frameFace` `app.js:1734` | `CARD_MIN` floor, `.panel.is-who` spacing, or the member's `face` | 320×568 shortfall, `is-typing`, scroll proof at 320/360/390/430 | Adding a scroll; per-frame resizing; regenerating crops |
 | Single-select / chip tap advances | §10; `pickMember`; `renderNav`; `CAPSULE_CONFIG.MAX_TAGS` 1; server `MAX_TAGS` | `pickMember`, `keepOneRoster`, who-step Continue visibility | custom name still needs Continue/Enter; boot restore does not auto-advance; payload `memberIds` 0 or 1 | Reintroduce multi-select; 350ms timer; send 2+ ids |
-| Add/rename platoon member | `PLATOON_ROSTER` `roster.js:62`; `renderChips` `app.js:1767` | `roster.js` member object | aliases, `photo`, `avatar`, `findMember`, bump `?v=` | Invent photo URLs |
+| Add/rename platoon member | `PLATOON_ROSTER` `roster.js:62`; `MEMBERS` `Code.gs:38`; `check_roster.js` | `roster.js` and `Code.gs` together | same ids, Hebrew names, aliases; explicit `photo` / `avatar`; bump `?v=`; run `node check_roster.js` | Rename Drive folders; invent photo URLs; derive paths from ids |
 | Add member photos or backgrounds | §7 photo rule; §15; `README-ASSETS.md` | put files under `assets/`; set `photo` / `avatar` or `BG_*` | stage preload skips `''`; bump `?v=` | Fallback URLs; stage members without files |
 | Upload fails / retry / duplicate files | §12; `submitUpload` / `resumeSend` / `sendBatch` / `postUpload` / `pollStatus`; server record + `have` | retry keeps `uploadId`; resume `n` then lowest missing `m`; server `hasFile_` | Refresh mid-send resumes; Mission Failed and Still Saving both call `resumeSend`; fail back → review | New UUID on retry; New deployment |
 | Camera / multi-file / draft restore | §11; native capture inputs; `handleFile` `app.js:2209`; `enqueueFiles` `app.js:2274`; `Draft` v2; `probeBatch` | label tiles, strip | local multi-file even without `batch:true`; send still needs `batch:true`; inflight flag; HEIC JPEG | Open an in-page `getUserMedia` camera; drop extra gallery files locally |
@@ -693,8 +704,9 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | Hebrew copy change | `MSG` `app.js:31`; HTML labels; `MESSAGE_PROMPTS` / `LOADING_PHRASES` / `PASSED_CLOSERS` | the string site; keep keys | `index.html` static copy; bump `?v=` | Rename MSG keys without updating handlers |
 | Visual / CSS | §6; `style.css` section comments | `style.css`; maybe markup classes | body classes from JS; bump `?v=` on CSS | Change ids without updating `els` in `app.js` |
 | Cache still showing old files | `index.html` `?v=`; `README-ASSETS.md:36` | bump `?v=` on all three | Pages 10 min HTML cache | Assume local file:// is production |
-| Server limits | §13 limits table; `Code.gs:15-19` | `Code.gs` constants + tests | site `MAX_VIDEO_MB`; `node test_code_gs.js` | Edit only the site cap |
-| Event night / close the vault | §1; `isOpen_` `Code.gs:317`; `README-ASSETS.md:63-67` | `ALLOW_UPLOADS` to open or lock the night | after night set false | Treat `ALLOW_UPLOADS` as a code-freeze switch |
+| Server limits | §13 limits table; `Code.gs:17-24` | `Code.gs` constants + tests | site `MAX_VIDEO_MB`; `node test_code_gs.js` | Edit only the site cap |
+| Roster / Drive id drift | `roster.js` `PLATOON_ROSTER`; `Code.gs` `MEMBERS`; `check_roster.js` | sync ids, Hebrew names, aliases | `node check_roster.js`; stale `maor`/`ferber` rewrite in `resolveFolders_` | Rename Drive folders |
+| Event night / close the vault | §1; `isOpen_` `Code.gs:355`; `README-ASSETS.md:63-67` | `ALLOW_UPLOADS` to open or lock the night | after night set false | Treat `ALLOW_UPLOADS` as a code-freeze switch |
 
 ---
 
@@ -715,7 +727,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | Line | Node | Purpose |
 |---|---|---|
 | 5 | CSP meta | connect-src Apps Script |
-| 27 | `style.css?v=27` | CSS load |
+| 27 | `style.css?v=28` | CSS load |
 | 29 | `body.screen-gate` | Initial screen class |
 | 31-45 | SVG symbols | Icon sprite |
 | 48-64 | `.scene` | Backdrop, one-lane stage, `#gateArt` box (54-57), scrim, flash |
@@ -729,7 +741,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | 248-258 | `#outcomeScreen` | Fail / still saving |
 | 260-267 | `#enlargeLayer` / `#bootCheck` | Enlarge and draft-check overlays |
 | 270-273 | `#rotateLayer` | Rotate phone |
-| 275-276 | `roster.js` then `app.js` `?v=27` | Script load order |
+| 275-276 | `roster.js` then `app.js` `?v=28` | Script load order |
 
 ### `app.js` — every function / major const
 
@@ -897,12 +909,12 @@ Event listeners (not functions): mute click `358`; gate submit `1660`; name inpu
 
 | Line | Symbol | Purpose |
 |---|---|---|
-| 11 | `FOLDER_ID` | Drive destination |
-| 12 | `EVENT_PASSCODE` | Gate secret; currently `CHANGE_ME` |
-| 13 | `ALLOW_UPLOADS` | Night open/close |
-| 15 | `MAX_FILE_BYTES` | 23MB file cap |
-| 16 | `MAX_DAILY_BYTES` | 6GB/day |
-| 17 | `MAX_MESSAGE_CHARS` | 4000 |
+| 13 | `FOLDER_ID` | Drive destination |
+| 14 | `EVENT_PASSCODE` | Gate secret; currently `CHANGE_ME` |
+| 15 | `ALLOW_UPLOADS` | Night open/close |
+| 17 | `MAX_FILE_BYTES` | 23MB file cap |
+| 18 | `MAX_DAILY_BYTES` | 6GB/day |
+| 19 | `MAX_MESSAGE_CHARS` | 4000 |
 | 20 | `MAX_NAME_CHARS` | 40 |
 | 21 | `MAX_TAGS` | 1 id per send |
 | 22 | `MAX_FILES` | 30 media parts |
@@ -912,24 +924,31 @@ Event listeners (not functions): mute click `358`; gate submit `1660`; name inpu
 | 27 | `PENDING_TTL_SEC` | 1200 |
 | 28 | `SAVED_CACHE_SEC` | 21600 |
 | 32 | `UUID_RE` | uploadId format |
-| 56 | `MIME_EXT` | MIME → extension |
-| 70 | `EXT_MIME` | extension → MIME |
-| 77 | `ISO_BMFF_ATOMS` | mp4/heic/mov sniff |
-| 79 | `doGet` | verify / status / ping |
-| 115 | `doPost` | upload |
-| 317 | `isOpen_` | Fail-closed open check |
-| 322 | `passOk_` | Case-insensitive pass |
-| 326 | `badPass_` | Wrong-code throttle bucket |
-| 331 | `id8_` | UUID → 8 hex chars |
-| 346 | `folderFor_` | Person folder or `_other` |
-| 570 | `uploadState_` | SAVED / PENDING / UNKNOWN |
-| 586 | `hasKey_` | Own-property check |
-| 590 | `resolveMime_` | Allowlisted MIME |
-| 600 | `sniffOk_` | Magic-byte check |
-| 620 | `clean_` | Drive-safe names |
-| 629 | `throttled_` | Cache rate limit |
-| 637 | `json_` | JSON ContentService output |
-| 710 | `doPostBatch_` | Sequential batch part write |
+| 38 | `MEMBERS` | Frozen Drive ids, Hebrew names, aliases |
+| 57 | `MIME_EXT` | MIME → extension |
+| 71 | `EXT_MIME` | extension → MIME |
+| 78 | `ISO_BMFF_ATOMS` | mp4/heic/mov sniff |
+| 80 | `doGet` | verify / status / ping |
+| 116 | `doPost` | upload |
+| 308 | `expectedFolderKeys_` | `MEMBERS` keys + `_other` |
+| 323 | `setupFolders` | Create/reuse 17 folders; return names |
+| 339 | `verifyFolders` | Check-only folder audit |
+| 355 | `isOpen_` | Fail-closed open check |
+| 360 | `passOk_` | Case-insensitive pass |
+| 364 | `badPass_` | Wrong-code throttle bucket |
+| 369 | `id8_` | UUID → 8 hex chars |
+| 384 | `folderFor_` | Person folder or `_other` |
+| 495 | `resolveFolders_` | Canonical id or unique alias rewrite |
+| 517 | `uniqueMember_` | Unique name/alias → Drive id |
+| 536 | `matchMember_` | Alias lookup |
+| 613 | `uploadState_` | SAVED / PENDING / UNKNOWN |
+| 629 | `hasKey_` | Own-property check |
+| 633 | `resolveMime_` | Allowlisted MIME |
+| 643 | `sniffOk_` | Magic-byte check |
+| 663 | `clean_` | Drive-safe names |
+| 672 | `throttled_` | Cache rate limit |
+| 680 | `json_` | JSON ContentService output |
+| 753 | `doPostBatch_` | Sequential batch part write |
 
 ---
 

@@ -4,8 +4,8 @@
 
 | Path | What | Spec | Where it's referenced |
 |---|---|---|---|
-| `assets/platoon/<id>.webp` | One cutout per member | Transparent WebP, 750×1000 canvas, head centred (`headW` 300px, hair near y=70), quality 90 | `photo` of that member in `PLATOON_ROSTER` |
-| `assets/platoon/<id>-face.webp` | Face crop for the name chip | 192×192 WebP, whole head in frame | `avatar` of that member |
+| `assets/platoon/<id>.webp` | One cutout per member. Exceptions: `david_maor` uses `maor.webp`; `farber` uses `ferber.webp` | Transparent WebP, 750×1000 canvas, head centred (`headW` 300px, hair near y=70), quality 90 | `photo` of that member in `PLATOON_ROSTER` |
+| `assets/platoon/<id>-face.webp` | Face crop for the name chip. Exceptions: `david_maor` uses `maor-face.webp`; `farber` uses `ferber-face.webp` | 192×192 WebP, whole head in frame | `avatar` of that member |
 | `assets/brand/logo.svg` | VICE CAPSULE wordmark (spare; the page draws the wordmark in HTML) | SVG/PNG, transparent | not loaded by the page |
 | `assets/brand/silhouette.svg` | Chip avatar for members without a photo | Square | `SILHOUETTE` in `roster.js` |
 | `assets/brand/og.jpg` | WhatsApp / link preview | 1200×630, under 300KB | `og:image` (absolute URL) in `index.html` |
@@ -24,7 +24,32 @@ Source PNGs and any zip stay **out of** `main`. Convert with `../vice-capsule-se
 3. Crop a square around the head, grown so the chin stays inside the chip circle, and save `<id>-face.webp` at 192×192 quality 85.
 4. Flag files that are not RGBA, opaque pixels on the top edge or on the left/right edges in the top 60%, and light semi-transparent fringe. Write `faces_sheet.png` for a 64px circle review.
 
-`esco.png` maps to id `esko`. Source names stay `maor` / `ferber`, but the roster and Drive ids are `david_maor` / `farber`: `maor.png` maps to id `david_maor` with files `maor.webp` / `maor-face.webp`, and `ferber.png` maps to id `farber` with files `ferber.webp` / `ferber-face.webp`.
+`esco.png` maps to id `esko` and files `esko.webp` / `esko-face.webp`. Source names stay `maor` / `ferber`, but the roster and Drive ids are `david_maor` / `farber`: `maor.png` maps to id `david_maor` with files `maor.webp` / `maor-face.webp`, and `ferber.png` maps to id `farber` with files `ferber.webp` / `ferber-face.webp`. `convert_platoon.py` writes those roster filenames. Do not run it on event day.
+
+Frozen Drive ids (do not rename): `shitrit`, `dor`, `david_maor`, `esko`, `farber`, `kobi`, `ari`, `benun`, `gal`, `imri`, `levy`, `lior`, `meydad`, `omer`, `or`, `tsah`, plus `_other`.
+
+Chip names stay Hebrew: שטרית, דור, דוד מאור, אסקו, פרבר, קובי, אריה, בנון, גל, אימרי, לוי, ליאור, מידד, עומר, אור, צח.
+
+Aliases on both `roster.js` and `Code.gs`:
+
+| Drive id | Chip | Aliases |
+|---|---|---|
+| `dor` | דור | dor, דור |
+| `esko` | אסקו | esko, esco, אסקו |
+| `david_maor` | דוד מאור | david_maor, maor, david, דוד מאור, מאור, דוד |
+| `shitrit` | שטרית | shitrit, שטרית |
+| `levy` | לוי | levy, levi, לוי |
+| `benun` | בנון | benun, בנון |
+| `tsah` | צח | tsah, צח |
+| `kobi` | קובי | kobi, קובי |
+| `farber` | פרבר | farber, ferber, פרבר |
+| `omer` | עומר | omer, עומר |
+| `imri` | אימרי | imri, אימרי |
+| `gal` | גל | gal, edelshtein, גל, אדלשטיין, גל אדלשטיין |
+| `meydad` | מידד | meydad, מידד |
+| `lior` | ליאור | lior, ליאור |
+| `or` | אור | or, valerstein, אור, ולרשטיין, אור ולרשטיין |
+| `ari` | אריה | ari, אריה, ארי |
 
 Link preview and icon: HTML mockups in `../vice-capsule-server/_ogwork/`, served over HTTP, screenshotted with headless Chrome or Edge (`--headless=new --hide-scrollbars --virtual-time-budget=3000`). The icon is rendered at 540×540 and resized to 180×180 with LANCZOS. `og.html` is 1200×630, then JPEG under 300KB.
 
@@ -33,7 +58,8 @@ Link preview and icon: HTML mockups in `../vice-capsule-server/_ogwork/`, served
 Rules:
 - `photo: ''` means "no image yet". The member still gets a chip (silhouette) but never appears on the loading-screen stage. There are no fallback URLs, so a missing file never causes a request.
 - No zip files in `main`. Anything in this folder is published with the site.
-- After every change, raise `?v=` on `style.css`, `roster.js` and `app.js` in `index.html` (now `?v=27`).
+- After every change, raise `?v=` on `style.css`, `roster.js` and `app.js` in `index.html` (now `?v=28`).
+- Before every publish, run `node check_roster.js` in `vice-capsule-server/`. It fails unless roster ids match `MEMBERS` keys, Hebrew names and aliases match, every photo/avatar file exists, no alias belongs to two people, and `setupFolders()` expected count is `MEMBERS + _other`.
 - Every member with a `photo` also needs `hair` in `roster.js`: the first row, in %, with alpha > 24 when the photo is drawn at 75×100 (now 10 for esko, imri and kobi, 7 for the rest). Without it the gate measures the photo itself on that character's first swap, a main-thread decode that freezes the crossfade for 15ms on a laptop and about 100ms on a slow phone. To measure a new photo, open the site and run in the console: `(async (s) => { const i = new Image(); i.src = s; await i.decode(); const c = document.createElement('canvas'); c.width = 75; c.height = 100; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, 75, 100); const d = x.getImageData(0, 0, 75, 100).data; for (let y = 0; y < 100; y++) for (let k = 0; k < 75; k++) if (d[(y * 75 + k) * 4 + 3] > 24) return y; return 7; })('assets/platoon/<id>.webp')`.
 - Gate and loading art are tuned in `roster.js` → `CAPSULE_CONFIG.GATE_ART` / `LOADING_ART` (each line says its unit and safe range; out-of-range values fall back to the default). `SIZE` and `LIFT_PX` resize or move the gate character without touching the framing rules (the gate art box is placed once per layout; `SIZE` below 1 leaves the shoulders above the panel); `FADE_MS`, `HOLD_MS`, `DRIFT_X_PCT`, `DRIFT_Y_PCT` and `ZOOM` set the crossfade, the time on screen and the drift. The gate and the loading screen run the same art engine, and the gate's motion defaults equal the loading ones (800ms fades, a new character every 5s, 3% / 1.5% drift, +0.045 zoom). The Mission Passed glow strength is `--passed-hero-glow` at the top of the Mission Passed section in `style.css`.
 - A chip face that sits off-centre is fixed in `roster.js`, not by re-cropping: set the member's `face: { x, y, zoom }`. `x`/`y` are the point of the 192 crop (in % from left/top, normally between the eyes) that should land 50% across and 42% down the circle; `zoom` scales around that point. Safe ranges are in the comment above `PLATOON_ROSTER`. The crops end in opaque shoulders, so pulling a face up without enough zoom shows the cut edge at the bottom of the circle; check the chip at 40px and 52px.
@@ -45,9 +71,9 @@ The server file is `../vice-capsule-server/Code.gs`, outside this folder on purp
 1. Open the Apps Script project, replace the whole file with `Code.gs`.
 2. In the editor only, set `EVENT_PASSCODE` to the real code. While it is `'CHANGE_ME'` or shorter than 6 characters, every request returns `LOCKED`. Use 8+ random characters (for example `VICE-7K2Q9`), not a guessable theme word like `VICE2026`; anyone with the public `/exec` URL can try codes.
    - Limits you can tune at the top: `MAX_FILE_BYTES` (23MB; the site caps videos at 22MB), `MAX_DAILY_BYTES` (6GB per night, then uploads with a file return "the vault is full", text still works), `MAX_FILES` 30, `MAX_VIDEOS` 4, `MAX_BATCH_BYTES` 100MB. After this batch release, deploy Apps Script **New version first**, confirm the default GET returns `batch:true` and `maxFiles:30`, then publish Pages. Until that GET bit is live, guests can still pick and keep several local files; a multi-file send opens loading, uploads nothing, and shows Mission Failed with retry.
-   - Run `node test_code_gs.js` in `vice-capsule-server/` after any edit; it exercises the server with mocked Google services.
+   - Run `node test_code_gs.js` and `node check_roster.js` in `vice-capsule-server/` after any edit; the first exercises the server with mocked Google services, the second blocks a site/server roster drift.
 3. Deploy -> Manage deployments -> Edit (pencil) -> Version: **New version** -> Deploy. Never "New deployment", which creates a new `/exec` URL.
-4. In the editor, run `setupFolders()` once. Confirm Drive shows 16 person folders (`shitrit`, `dor`, …) plus `_other`. Run it again: still 17 folders. The event does not open until those folders exist.
+4. In the editor, run `setupFolders()` once. Confirm Drive shows the 16 frozen person folders plus `_other`. Run it again: still those 17 names, and the return value is that name list. Then run `verifyFolders()`: every line is an existing folder, with no new `maor` or `ferber` folders. The event does not open until those folders exist.
 5. Tests in a browser:
    - `<exec URL>?action=verify&code=<code in lowercase>` returns `{"ok":true,"code":"OK"}`.
    - `<exec URL>?action=verify&code=WRONG` returns `BAD_PASS`.
@@ -100,7 +126,7 @@ Phones: iPhone Safari, Android Chrome, a cheap or older Android, an iPhone SE-he
 - [ ] Mute works and is remembered; sound unlocks on the first touch on iOS. The iPhone silent switch mutes Web Audio; that's expected.
 - [ ] Reduced motion: fades remain; gate and loading drift follow `DRIFT_IN_REDUCED_MOTION` (on by default); the name-tap stage pan/zoom and the gate box glide stop.
 - [ ] VoiceOver still announces "שלב N מתוך 4".
-- [ ] Paste the Pages URL into WhatsApp with `?v=27` and check the new `og.jpg` card. If the in-app browser cannot upload, the sign says to open in Safari or Chrome.
+- [ ] Paste the Pages URL into WhatsApp with `?v=28` and check the new `og.jpg` card. If the in-app browser cannot upload, the sign says to open in Safari or Chrome.
 - [ ] Peak load: at least 6 phones, each tagging one person, upload a mix of photo, video and text; each ends in MISSION PASSED, STILL SAVING then PASSED, or a clean retry. No stuck loading, no SLOW_DOWN dead-end, one file set per send. The gate still accepts a new code during the burst.
 - [ ] Night: operator laptop stays on the Drive folder. If many phones show Still Saving, wait; do not redeploy. Do not raise the 22MB cap.
 - [ ] The QR code opens the GitHub Pages URL, not `/exec`. The printed sign shows the short URL as text under the QR code.
