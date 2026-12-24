@@ -35,7 +35,7 @@ Deploy rules:
 
 - Pages files at branch root. Filename must be lowercase `style.css` (`README-ASSETS.md:39`).
 - Apps Script: Manage deployments → Edit → **New version**. Never **New deployment** (new `/exec` URL breaks the site) (`Code.gs:8-9`, `README-ASSETS.md:32`).
-- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=26` on `style.css` (`index.html:27`), `roster.js` (`index.html:275`), `app.js` (`index.html:276`).
+- Pages caches `index.html` ~10 minutes; bump `?v=`. Current cache-bust: `?v=27` on `style.css` (`index.html:27`), `roster.js` (`index.html:275`), `app.js` (`index.html:276`).
 
 `SCRIPT_URL` (only full paste in this map):
 
@@ -70,7 +70,7 @@ Deploy rules:
 
 ## 4. Load order and global contract
 
-`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=26` then `app.js?v=26`** at end of body (`index.html:275-276`). `app.js` is an IIFE (`app.js:1`) and reads:
+`index.html` loads CSS in `<head>` (`index.html:27`), then **`roster.js?v=27` then `app.js?v=27`** at end of body (`index.html:275-276`). `app.js` is an IIFE (`app.js:1`) and reads:
 
 | Global | Set in | Read in `app.js` |
 |---|---|---|
@@ -272,7 +272,7 @@ Comment `roster.js:11-12`: 22MB video ≈ 29.3MB Base64, under server 30MB-ish c
 
 `{ id, name, aliases, photo, avatar[, face][, hair] }` — no `accent`. `hair` (integer %, every member with a photo) = first row with alpha > 24 when the photo is drawn at 75×100; it seeds `hairMarks` so the gate never scans at a swap (v15 values: esko, imri, kobi 10; the rest 7).
 
-16 ids: `shitrit`, `dor`, `maor`, `esko`, `ferber`, `kobi`, `ari`, `benun`, `gal`, `imri`, `levy`, `lior`, `meydad`, `omer`, `or`, `tsah`. Every member points at `assets/platoon/<id>.webp` and `<id>-face.webp` and carries a tuned `face` (v13; between-the-eyes point centred across; the crops' eyes sit at 49–66% and every crop ends in opaque shoulders, so vertical lift is limited to what keeps the cut edge outside the circle). `dor` uses `{ x: 50, y: 42, zoom: 1 }` and `hair: 7`.
+16 ids: `shitrit`, `dor`, `david_maor`, `esko`, `farber`, `kobi`, `ari`, `benun`, `gal`, `imri`, `levy`, `lior`, `meydad`, `omer`, `or`, `tsah`. Most members point at `assets/platoon/<id>.webp` and `<id>-face.webp`. Exceptions, because the Drive folder keys stay `david_maor` / `farber` while the files keep the source names: `david_maor` uses `assets/platoon/maor.webp` and `maor-face.webp`; `farber` uses `assets/platoon/ferber.webp` and `ferber-face.webp`. Every member carries a tuned `face` (v13; between-the-eyes point centred across; the crops' eyes sit at 49–66% and every crop ends in opaque shoulders, so vertical lift is limited to what keeps the cut edge outside the circle). `dor` uses `{ x: 50, y: 42, zoom: 1 }` and `hair: 7`. A stored `vice_capsule_ids_2026` value of `maor` or `ferber` is dropped by `keepOneRoster`; the guest picks the card again.
 
 **Rule:** `photo: ''` = chip with silhouette, **never** on loading-screen stage, **no fallback URL** for the member photo. Chip `img` uses `avatar`, and the error handler may swap to `SILHOUETTE`.
 
@@ -606,8 +606,8 @@ Proven behaviors (`test_code_gs.js:64-203`): fail-closed `CHANGE_ME` / short cod
 |---|---|---|---|
 | `assets/bg/vice-bg-portrait.svg` | unused; `BG_PORTRAIT` is `''` | yes | leftover placeholder SVG |
 | `assets/bg/vice-bg-landscape.svg` | unused; `BG_LANDSCAPE` is `''` | yes | leftover placeholder SVG |
-| `assets/platoon/<id>.webp` | `photo` | yes, 16 files | 750×1000 transparent WebP |
-| `assets/platoon/<id>-face.webp` | `avatar` | yes, 16 files | 192×192 face crop |
+| `assets/platoon/<id>.webp` | `photo` | yes, 16 files | 750×1000 transparent WebP. Exceptions: `david_maor` → `maor.webp`; `farber` → `ferber.webp` |
+| `assets/platoon/<id>-face.webp` | `avatar` | yes, 16 files | 192×192 face crop. Exceptions: `david_maor` → `maor-face.webp`; `farber` → `ferber-face.webp` |
 | `assets/brand/silhouette.svg` | `SILHOUETTE` | yes | chip fallback if a member photo 404s |
 | `assets/brand/logo.svg` | README: not loaded by page | yes | spare wordmark |
 | `assets/brand/og.jpg` | `og:image` `index.html:16` | yes | 1200×630, under 300KB |
@@ -652,7 +652,7 @@ Do not run `make_assets.py`. It overwrites `og.jpg` and `icon-180.png`. Platoon 
 
 **After UI / JS / CSS change**
 
-1. Bump `?v=` on `style.css`, `roster.js`, and `app.js` in `index.html` (`README-ASSETS.md:36`). Current: `26`.
+1. Bump `?v=` on `style.css`, `roster.js`, and `app.js` in `index.html` (`README-ASSETS.md:36`). Current: `27`.
 2. Wait for Pages cache (~10 min) or hard refresh on the live URL.
 3. Update this map + `.cursor/rules/app-map.mdc` if ids, functions, limits, or flows moved.
 
@@ -715,7 +715,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | Line | Node | Purpose |
 |---|---|---|
 | 5 | CSP meta | connect-src Apps Script |
-| 27 | `style.css?v=26` | CSS load |
+| 27 | `style.css?v=27` | CSS load |
 | 29 | `body.screen-gate` | Initial screen class |
 | 31-45 | SVG symbols | Icon sprite |
 | 48-64 | `.scene` | Backdrop, one-lane stage, `#gateArt` box (54-57), scrim, flash |
@@ -729,7 +729,7 @@ Device tests: HTTPS Pages URL only; LAN HTTP is not a secure context (`README-AS
 | 248-258 | `#outcomeScreen` | Fail / still saving |
 | 260-267 | `#enlargeLayer` / `#bootCheck` | Enlarge and draft-check overlays |
 | 270-273 | `#rotateLayer` | Rotate phone |
-| 275-276 | `roster.js` then `app.js` `?v=26` | Script load order |
+| 275-276 | `roster.js` then `app.js` `?v=27` | Script load order |
 
 ### `app.js` — every function / major const
 
@@ -939,7 +939,7 @@ Event listeners (not functions): mute click `358`; gate submit `1660`; name inpu
 - Whether `SCRIPT_URL` in `roster.js` matches the **current** Apps Script deployment is **UNVERIFIED** (URL is present; live `/exec` not fetched this turn).
 - `main/` had **no `.git`** at index time. Pages publish path/branch **UNVERIFIED**.
 - Chip `img` error fallback to `SILHOUETTE` (`app.js:1755`) vs README “no fallback URLs”: README means do not probe missing member files; empty `avatar` never requests `assets/platoon/...`. Behavior if a face path 404s: chip swaps to silhouette.
-- Face crops and flagged busts (`ferber` fringe, `kobi` fringe, `lior` left-edge pixels) still need a human look. Conversion report: `../vice-capsule-server/platoon_report.txt`.
+- Face crops and flagged busts (`ferber` fringe on id `farber`, `kobi` fringe, `lior` left-edge pixels) still need a human look. Conversion report: `../vice-capsule-server/platoon_report.txt`.
 - POST has no `Content-Type` header. Apps Script + CORS preflight behavior on real devices is **UNVERIFIED** here (checklist expects it to work on Pages HTTPS).
 - Daily byte reservation happens **before** Drive write (`Code.gs:130-133`). Failed writes may still consume budget; retry of same id reserves again. Not covered as a named test. **UNVERIFIED** operational impact.
 - `make_assets.py` was **not run**. Current `og.jpg` and `icon-180.png` are the v6 screenshots, not generator output.

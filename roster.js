@@ -62,9 +62,9 @@ window.CAPSULE_CONFIG = {
 window.PLATOON_ROSTER = [
   { id: 'shitrit', name: 'שטרית', aliases: ['shitrit', 'שטרית'], photo: 'assets/platoon/shitrit.webp', avatar: 'assets/platoon/shitrit-face.webp', face: { x: 53, y: 42, zoom: 1 }, hair: 7 },
   { id: 'dor', name: 'דור', aliases: ['dor', 'דור'], photo: 'assets/platoon/dor.webp', avatar: 'assets/platoon/dor-face.webp', face: { x: 50, y: 42, zoom: 1 }, hair: 7 },
-  { id: 'maor', name: 'דוד מאור', aliases: ['david', 'maor', 'דוד', 'מאור', 'maor', 'דוד מאור'], photo: 'assets/platoon/maor.webp', avatar: 'assets/platoon/maor-face.webp', face: { x: 47, y: 42, zoom: 1 }, hair: 7 },
+  { id: 'david_maor', name: 'דוד מאור', aliases: ['david', 'maor', 'דוד', 'מאור', 'maor', 'דוד מאור', 'david_maor'], photo: 'assets/platoon/maor.webp', avatar: 'assets/platoon/maor-face.webp', face: { x: 47, y: 42, zoom: 1 }, hair: 7 },
   { id: 'esko', name: 'אסקו', aliases: ['esko', 'esco', 'אסקו'], photo: 'assets/platoon/esko.webp', avatar: 'assets/platoon/esko-face.webp', face: { x: 47, y: 43, zoom: 1.02 }, hair: 10 },
-  { id: 'ferber', name: 'פרבר', aliases: ['ferber', 'פרבר'], photo: 'assets/platoon/ferber.webp', avatar: 'assets/platoon/ferber-face.webp', face: { x: 37.5, y: 47.5, zoom: 1.1 }, hair: 7 },
+  { id: 'farber', name: 'פרבר', aliases: ['ferber', 'פרבר', 'farber'], photo: 'assets/platoon/ferber.webp', avatar: 'assets/platoon/ferber-face.webp', face: { x: 37.5, y: 47.5, zoom: 1.1 }, hair: 7 },
   { id: 'kobi', name: 'קובי', aliases: ['kobi', 'קובי'], photo: 'assets/platoon/kobi.webp', avatar: 'assets/platoon/kobi-face.webp', face: { x: 61, y: 44.5, zoom: 1.04 }, hair: 10 },
   { id: 'ari', name: 'אריה', aliases: ['ari', 'אריה'], photo: 'assets/platoon/ari.webp', avatar: 'assets/platoon/ari-face.webp', face: { x: 49.5, y: 42, zoom: 1 }, hair: 7 },
   { id: 'benun', name: 'בנון', aliases: ['benun', 'בנון'], photo: 'assets/platoon/benun.webp', avatar: 'assets/platoon/benun-face.webp', face: { x: 52, y: 42, zoom: 1 }, hair: 7 },
